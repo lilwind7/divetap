@@ -15,6 +15,7 @@ xcrun swift-format lint --strict -r Sources Tests Package.swift
 The default suite skips one native window test. It uses temporary stores and simulated inputs for the rest. `make check` also needs Codex CLI to exercise install, upgrade, collision handling, rollback and uninstall with a temporary home. It never submits a Skydive task.
 
 - `make window-check` opens a disposable local AppKit board and uses Accessibility on that child process only. No Skydive call.
+- `make focus-check` also switches between the local board and an open Codex Desktop window. Start with Codex in front. This test sends no Skydive tasks.
 - `make codex-check` uses Python 3 and Codex CLI to exercise the real MCP client with an ephemeral thread, the read-only doctor and a synthetic task.
 - [Live validation](docs/verification.md) is separate and optional. It uses your screen and allowance. Never put live desktop tasks in CI.
 - [Benchmarking](docs/benchmark.md) covers offline receipt latency, read-only startup and optional paired desktop tasks. Keep measurements in `local-results/`. Run `python3 scripts/test_benchmark.py` to check scheduling and scoring without a desktop.

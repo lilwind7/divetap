@@ -3,11 +3,18 @@ import XCTest
 
 @testable import DiveTap
 
-/// Opt-in. Only interacts with the child process it spawns. No Skydive or network.
+/// Opt-in. Exercises the child board and, if explicitly enabled, the user's
+/// existing Codex window. No Skydive or network.
 final class WindowTests: XCTestCase {
     func testLocalProof() throws {
         guard let binary = ProcessInfo.processInfo.environment["DIVETAP_TEST_EXECUTABLE"] else {
             throw XCTSkip("Set DIVETAP_TEST_EXECUTABLE to test a disposable AppKit window.")
+        }
+        let checkFocus = ProcessInfo.processInfo.environment["DIVETAP_TEST_FOCUS"] == "1"
+        var origin: CodexWindow?
+        if checkFocus {
+            origin = try XCTUnwrap(CodexWindow.capture(nil))
+            XCTAssertTrue(AXUIElementCreateApplication(try XCTUnwrap(origin).pid).flag("Frontmost"))
         }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let contents = dir.appendingPathComponent("Board.app/Contents")
@@ -28,6 +35,7 @@ final class WindowTests: XCTestCase {
         let pipe = Pipe()
         child.standardOutput = pipe
         _ = NSWorkspace.shared.runningApplications.count
+        let start = Date().timeIntervalSince1970
         try child.run()
         defer {
             if child.isRunning { child.terminate() }
@@ -54,5 +62,29 @@ final class WindowTests: XCTestCase {
             if window.find({ $0.string("Value") == text }) != nil { break }
         }
         XCTAssertTrue(host.verify(evidence))
+        if let origin {
+            let codex = AXUIElementCreateApplication(origin.pid)
+            XCTAssertTrue(app.flag("Frontmost"))
+            let fromBoard = try XCTUnwrap(CodexWindow.capture(true, workApp: bundle))
+            XCTAssertEqual(fromBoard.number, origin.number)
+            XCTAssertEqual(fromBoard.work?.pid, child.processIdentifier)
+            let other = CodexWindow(pid: origin.pid, launch: origin.launch, number: origin.number &+ 1)
+            XCTAssertEqual(other.restore(since: start), "window_changed")
+            XCTAssertFalse(codex.flag("Frontmost"))
+            var stale = fromBoard
+            stale.work = .init(pid: child.processIdentifier, launch: 0)
+            XCTAssertEqual(stale.restore(since: start), "foreground_changed")
+            XCTAssertFalse(codex.flag("Frontmost"))
+            XCTAssertEqual(fromBoard.restore(since: start), "restored")
+            XCTAssertTrue(codex.flag("Frontmost"))
+            let again = Date().timeIntervalSince1970
+            let next = try XCTUnwrap(CodexWindow.capture(nil, workApp: bundle))
+            XCTAssertEqual(next, fromBoard)
+            XCTAssertEqual(try host.showWorkApp(bundle).processIdentifier, child.processIdentifier)
+            XCTAssertTrue(app.flag("Frontmost"))
+            XCTAssertEqual(next.restore(since: again), "restored")
+            XCTAssertTrue(codex.flag("Frontmost"))
+            XCTAssertEqual(CodexWindow.capture(nil), origin)
+        }
     }
 }

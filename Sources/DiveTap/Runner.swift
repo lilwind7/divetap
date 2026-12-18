@@ -7,17 +7,24 @@ struct Runner {
     let desktop: Desktop
     var interrupted: () -> Bool = { false }
     var now: () -> Double = { Date().timeIntervalSince1970 }
+    var returnTarget: CodexWindow?
+    var restore: (CodexWindow, Double) -> String = { $0.restore(since: $1) }
 
-    static func live(for request: Request? = nil, interrupted: @escaping () -> Bool = { false }) throws -> Runner {
+    static func live(
+        for request: Request? = nil, demo: Bool = false, interrupted: @escaping () -> Bool = { false }
+    ) throws -> Runner {
         let ledger = try Ledger()
+        var target: CodexWindow?
+        if demo { target = CodexWindow.capture(nil) }
         // A stopped app can have no open WAL. Launch before opening its store,
         // but only for a new, authorized action while holding the desktop lock.
-        if let request, request.launch,
-            try ledger.previous(request, now: Date().timeIntervalSince1970) == nil
-        {
-            try HostLauncher.openIfNeeded(cancelled: interrupted)
+        if let request, try ledger.previous(request, now: Date().timeIntervalSince1970) == nil {
+            target = CodexWindow.capture(request.returnToCodex, workApp: request.focusApp ?? request.check?.bundle)
+            if request.launch { try HostLauncher.openIfNeeded(cancelled: interrupted) }
         }
-        return Runner(ledger: ledger, source: try TaskStore(), desktop: MacDesktop(), interrupted: interrupted)
+        return Runner(
+            ledger: ledger, source: try TaskStore(), desktop: MacDesktop(), interrupted: interrupted,
+            returnTarget: target)
     }
 
     func run(_ request: Request) throws -> Object {
@@ -29,11 +36,12 @@ struct Runner {
         }
         try checkLast()
         let baseline = try request.check.map { try desktop.baseline($0) }
-        let ticket = try Ticket(request, source: source, evidence: baseline, time: now())
+        var ticket = try Ticket(request, source: source, evidence: baseline, time: now())
+        if request.returnToCodex != false { ticket.returnTarget = returnTarget }
         var committed = false
         do {
             try checkCancellation()
-            try desktop.submit(request.prompt(marker: ticket.marker)) {
+            try desktop.submit(request.prompt(marker: ticket.marker), focusApp: request.focusApp) {
                 try checkCancellation()
                 guard try source.latest() == ticket.floor else { throw TaskStore.changed }
                 try ledger.save(ticket)
@@ -94,12 +102,20 @@ struct Runner {
             "receipt": ticket.row == nil ? "awaiting_record" : "matched",
             "elapsed_ms": Int((clockNow() - start) * 1000),
         ]
+        if let outcome = ticket.focusOutcome { object["focus"] = outcome }
+        if state == "pending", ticket.returnTarget != nil { object["focus"] = "pending" }
         object.merge(extra) { _, new in new }
         return object
     }
 
-    private func uncertain(_ ticket: Ticket, code: String, start: Double) -> Object {
-        output(
+    private func uncertain(_ original: Ticket, code: String, start: Double) -> Object {
+        var ticket = original
+        if ticket.returnTarget != nil {
+            ticket.returnTarget = nil
+            ticket.focusOutcome = "skipped"
+            try? ledger.save(ticket)
+        }
+        return output(
             ticket, "unconfirmed", start: start,
             extra: [
                 "code": code,
@@ -181,6 +197,22 @@ struct Runner {
             state = ticket.proof == true ? "verified" : "unverified"
             data["check"] = "new_static_label"
         }
+        restoreOnce(&ticket)
         return output(ticket, state, start: start, extra: data)
+    }
+
+    // The desktop lock serializes the direct reply, idle MCP watcher and
+    // later result calls. Persist consumption *before* any activation. A UI
+    // failure must never invalidate the reply or justify another dispatch.
+    private func restoreOnce(_ ticket: inout Ticket) {
+        guard let target = ticket.returnTarget else { return }
+        ticket.returnTarget = nil
+        ticket.focusOutcome = "skipped"
+        guard (try? ledger.save(ticket)) != nil, !interrupted(),
+            (0...CodexWindow.lifetime).contains(now() - ticket.created),
+            ledger.tickets.last?.id == ticket.id, let row = ticket.row, (try? source.latest()) == row
+        else { return }
+        ticket.focusOutcome = restore(target, ticket.created)
+        try? ledger.save(ticket)
     }
 }

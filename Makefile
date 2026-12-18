@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: build test check install uninstall doctor demo codex-check window-check
+.PHONY: build test check install uninstall doctor demo codex-check window-check focus-check
 build:
 	swift build -c release
 
@@ -28,3 +28,6 @@ codex-check: build
 
 window-check: build
 	DIVETAP_TEST_EXECUTABLE="$(CURDIR)/.build/release/divetap" swift test --filter WindowTests
+
+focus-check: build
+	DIVETAP_TEST_FOCUS=1 DIVETAP_TEST_EXECUTABLE="$(CURDIR)/.build/release/divetap" swift test --filter WindowTests

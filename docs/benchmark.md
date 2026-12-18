@@ -69,9 +69,11 @@ The default command prints a plan without launching apps. Each pair uses the sam
 `--allow-quit` permits the helper to ask one signed, idle Skydive instance with an empty, visible editor to quit normally. It never force-quits or closes ChatGPT. `--launch` opts DiveTap into sidebar launch on cold slots. Omit this option when evaluating an earlier release without launch support. The comparison CLI uses its own launch behavior on cold slots. Both CLIs use title replies. The comparator uses `--keep-open` and no package wrapper. Each request has the same task text and a 35-second reply wait. Neither bridge is permitted a second submission.
 
 ```sh
-python3 scripts/benchmark.py --live --allow-quit --launch \
+python3 scripts/benchmark.py --live --allow-quit --launch --stay \
   --output local-results/phase.bench.jsonl
 ```
+
+Use `--stay` with DiveTap 0.3 or later so window return cannot affect a paired run started in Codex Desktop. Omit that flag with earlier binaries.
 
 On a failure the harness stops. Inspect the outcome before proceeding. When a cold trial fails, the app may stay closed. Restore the requested next state manually if necessary. To continue with an independent, unused slot, set `--first` and `--last` and keep the same output file. A reservation is written before spawning a child. If a trial has no outcome, leave it unresolved. The summarizer rejects incomplete phases.
 

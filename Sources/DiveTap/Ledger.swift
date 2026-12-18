@@ -7,6 +7,19 @@ struct Evidence: Codable {
     let launch: UInt64
 }
 
+/// A process generation and a WindowServer number. No title, URL or chat ID.
+struct CodexWindow: Codable, Equatable {
+    struct WorkProcess: Codable, Equatable {
+        let pid: pid_t
+        let launch: UInt64
+    }
+
+    let pid: pid_t
+    let launch: UInt64
+    let number: UInt32
+    var work: WorkProcess?
+}
+
 /// No user prose or answers are stored here. The app itself can retain both.
 struct Ticket: Codable {
     let id: String
@@ -24,6 +37,10 @@ struct Ticket: Codable {
     var proof: Bool?
     var replyHash: String?
     var firstIncomplete: Double?
+    // Local UI metadata only. Old receipts decode with no target and cannot
+    // cause a window switch. Consume the target before activating the app.
+    var returnTarget: CodexWindow?
+    var focusOutcome: String?
     var marker: String { String(id.prefix(12)).uppercased() }
 
     init(_ request: Request, source: TaskSource, evidence: Evidence?, time: Double) throws {

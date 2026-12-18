@@ -15,8 +15,11 @@ final class Fake: Desktop, TaskSource {
     var didCheck = 0
     var text = ""
     var floor: Int64 = 42
+    var nativeID: Int64 = 43
     var reason: String?
-    func submit(_ text: String, commit: () throws -> Void) throws {
+    var workApps: [String?] = []
+    func submit(_ text: String, focusApp: String?, commit: () throws -> Void) throws {
+        workApps.append(focusApp)
         self.text = text
         try beforeCommit()
         try commit()
@@ -29,7 +32,7 @@ final class Fake: Desktop, TaskSource {
     func lookup(_ ticket: Ticket) throws -> NativeTask? {
         if mode == "absent" { return nil }
         return NativeTask(
-            id: 43, submission: submission, state: mode, reason: reason, title: reply + " " + ticket.marker)
+            id: nativeID, submission: submission, state: mode, reason: reason, title: reply + " " + ticket.marker)
     }
 
     func baseline(_ check: Check) throws -> Evidence {

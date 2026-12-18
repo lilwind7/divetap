@@ -9,7 +9,7 @@ extension MacDesktop {
     // NSRunningApplication.launchDate is nil for some apps started by a shell.
     // A kernel start timestamp binds an observation to the same process even
     // if its PID is subsequently reused.
-    private func startTime(_ pid: pid_t) throws -> UInt64 {
+    func startTime(_ pid: pid_t) throws -> UInt64 {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout<proc_bsdinfo>.size)
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, info.pbi_start_tvsec > 0 else {

@@ -10,6 +10,8 @@
 
 Codex knows what you just built. It sends one short instruction to [OpenAI Skydive](https://openai.com/index/meet-skydive/) on your Mac, gets the result as tool output and continues in the same thread. No copying between chats. DiveTap never opens your Codex history.
 
+**Watch each step, then come back to Codex.** Ask Codex to inspect a preview, fix the layout and check it again. After each inspection DiveTap brings your original Codex Desktop window back into view. You can follow the edits between checks. To keep the preview in front, say “stay on the work page after this step.” [How window switching works](docs/usage.md#following-each-step)
+
 In [one live Codex test](docs/verification.md), the first call returned a ticket in **534 ms**. The next call got the correct six-digit code in **6.552 s**. The test window recorded one click on the right row. The illustration above uses sample data.
 
 ## Quick start

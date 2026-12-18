@@ -2,7 +2,7 @@ import AppKit
 import ApplicationServices
 
 protocol Desktop {
-    func submit(_ text: String, commit: () throws -> Void) throws
+    func submit(_ text: String, focusApp: String?, commit: () throws -> Void) throws
     func baseline(_ check: Check) throws -> Evidence
     func verify(_ evidence: Evidence) -> Bool
 }
@@ -231,8 +231,8 @@ final class Skydive {
         _ = field.write("SelectedText", "" as CFString)
     }
 
-    func send(_ text: String, commit: () throws -> Void) throws {
-        let previous = NSWorkspace.shared.frontmostApplication
+    func send(_ text: String, workApp: NSRunningApplication? = nil, commit: () throws -> Void) throws {
+        let previous = workApp ?? NSWorkspace.shared.frontmostApplication
         let field = try prepare()
         try OfficialApp.verify(app)
         try compose(text, into: field)
@@ -250,16 +250,25 @@ final class Skydive {
         guard focused(field), field.string("Value")?.utf8.elementsEqual(text.utf8) == true else { throw Self.focus }
         post(enter)
         sent = true
-        if let previous, previous != app, !previous.isTerminated, app.isActive {
+        // The composer may have covered the work window. Only the matching
+        // terminal receipt can initiate the return to Codex.
+        if let previous, previous != app, previous.bundleIdentifier != OfficialApp.hostID,
+            !previous.isTerminated, root.flag("Frontmost")
+        {
             _ = previous.activate(options: [])
         }
     }
 }
 
 struct MacDesktop: Desktop {
-    func submit(_ text: String, commit: () throws -> Void) throws {
+    func submit(_ text: String, focusApp: String?, commit: () throws -> Void) throws {
         _ = RunLoop.current.run(mode: .default, before: Date())
-        try Skydive(app: OfficialApp.running()).send(text, commit: commit)
+        let skydive = try Skydive(app: OfficialApp.running())
+        let workApp = try focusApp.map { bundle in
+            _ = try skydive.inspect()
+            return try showWorkApp(bundle)
+        }
+        try skydive.send(text, workApp: workApp, commit: commit)
     }
 
     static func doctor() -> Object {

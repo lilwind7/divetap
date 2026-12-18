@@ -108,6 +108,7 @@ final class Lab: NSObject {
     /// stdout is private to the test client. The challenge is never sent in the task.
     func serve(coverDesktop: Bool = false) {
         standalone = true
+        if !coverDesktop { window.level = .normal }
         if coverDesktop {
             // Put a neutral canvas behind the paired test board. Other apps and
             // system UI can still appear over these ordinary, non-key windows.

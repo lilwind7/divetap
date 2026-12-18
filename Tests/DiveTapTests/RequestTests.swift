@@ -4,6 +4,39 @@ import XCTest
 @testable import DiveTap
 
 final class RequestTests: XCTestCase {
+    func testFocusOptionsStayLocalAndOnlyTheWorkTargetChangesIdentity() throws {
+        let automatic = try Request(["task": "Read"])
+        let stay = try Request(CLI.arguments(["--stay", "Read"]))
+        let back = try Request(CLI.arguments(["--return-to-codex", "Read"]))
+        let work = try Request(CLI.arguments(["--focus-app", "local.board", "Read"]))
+        XCTAssertNil(automatic.returnToCodex)
+        XCTAssertEqual(stay.returnToCodex, false)
+        XCTAssertEqual(back.returnToCodex, true)
+        XCTAssertEqual(work.focusApp, "local.board")
+        XCTAssertEqual(automatic.fingerprint, stay.fingerprint)
+        XCTAssertEqual(stay.fingerprint, back.fingerprint)
+        XCTAssertNotEqual(work.fingerprint, back.fingerprint)
+        for request in [stay, back, work] {
+            XCTAssertEqual(request.prompt(marker: "X"), automatic.prompt(marker: "X"))
+        }
+        for bad: Any in ["true", 1, 0, NSNull()] {
+            XCTAssertThrowsError(try Request(["task": "Read", "return_to_codex": bad]))
+        }
+        for bad in ["com.openai.codex", "com.openai.sky.dive", "invalid label", "../x.app"] {
+            XCTAssertThrowsError(try Request(["task": "Read", "focus_app": bad]))
+        }
+        XCTAssertThrowsError(try CLI.arguments(["--stay", "--return-to-codex", "Read"]))
+        XCTAssertThrowsError(try CLI.invoke("result", ["--return-to-codex", "id"]))
+    }
+
+    func testAutoReturnNeedsACodexOriginOrExplicitOptIn() {
+        XCTAssertTrue(CodexWindow.requested(nil, foreground: true, desktop: false))
+        XCTAssertTrue(CodexWindow.requested(nil, foreground: false, desktop: true))
+        XCTAssertFalse(CodexWindow.requested(nil, foreground: false, desktop: false))
+        XCTAssertFalse(CodexWindow.requested(false, foreground: true, desktop: true))
+        XCTAssertTrue(CodexWindow.requested(true, foreground: false, desktop: false))
+    }
+
     func testLaunchRequiresExplicitBooleanAndIsNotPartOfTaskIdentity() throws {
         let args = ["task": "Read label", "key": "one"]
         let original = try Request(args)

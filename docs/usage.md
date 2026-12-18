@@ -19,6 +19,24 @@ The skill puts relevant facts in `context`. A short task is easier to verify. Do
 | `divetap_result` | Read a ticket by `id` or `key`. Can wait up to 45 seconds. Never submits a task. |
 | `divetap_demo` | Simulate recovery offline. Only `{"live":true}` requests the isolated Lab exercise on the real desktop. |
 
+### Following each step
+
+In Codex Desktop, each fresh `divetap_run` can make its own trip out and back. Watch the desktop action, follow Codex's progress in the original window, then watch the next action. An agent can use the same `focus_app` with a **new key** for the next step. For example, after a code change it could send the following request.
+
+```json
+{
+  "task": "In Example Preview, read the first failing check. Do not click.",
+  "focus_app": "org.example.Preview",
+  "key": "layout-after-fix-83b5"
+}
+```
+
+- `focus_app` (CLI `--focus-app ID`) brings an already running app's current window to the front before sending. Use a known bundle ID. When set, a missing, hidden or ambiguous app prevents dispatch. It cannot select a specific browser tab or restrict Skydive's access.
+- Omit `return_to_codex` for automatic return when Codex Desktop is in front or identified as the caller. Use `false` (CLI `--stay`) to leave the work page in view for that step, or `true` (`--return-to-codex`) to request a return from another client. DiveTap never launches Codex. Neither option is included in the Skydive prompt.
+- The return waits for a matching completed reply and any local label check. It also works for a question or blocker. An open MCP server watches a pending step for up to two minutes while idle. A CLI that exited after `--wait 0` leaves completion to the next `result` call. Keep the normal result check to get the answer in either case.
+- `focus` is optional. `pending` means the return is armed. `restored` or `already_front` records what happened on completion. Reading that receipt again cannot repeat the switch. A switch does not prove the task succeeded. Always check `status` and `verified`.
+- A changed or minimized Codex window, a different foreground app when the work process is known, cancellation, an uncertain outcome, a newer task or an expired receipt can suppress the return. The bridge identifies a window, so it cannot undo a manual chat or tab change inside it.
+
 ### Opening a stopped Skydive
 
 For an authorized desktop step, set `"launch": true` on `divetap_run`, or add `--launch` to `divetap run`. Leave ChatGPT running with the sidebar visible. DiveTap looks for the signed host's **Open Skydive** or **打开 Skydive** control. It can bring ChatGPT forward and briefly start voice. Skydive's own Session menu must be in English. Complete account setup manually first.

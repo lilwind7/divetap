@@ -4,6 +4,7 @@ import Foundation
 struct Request {
     static let names: Set<String> = [
         "task", "context", "mode", "fields", "key", "check_app", "check_text", "wait_seconds", "launch",
+        "return_to_codex", "focus_app",
     ]
     let task: String
     let context: String
@@ -11,6 +12,8 @@ struct Request {
     let fields: [String]
     let key: String?
     let launch: Bool
+    let returnToCodex: Bool?
+    let focusApp: String?
     let check: Check?
     let wait: Int
     let fingerprint: String
@@ -31,13 +34,23 @@ struct Request {
         task = try args.string("task")
         context = try args.string("context", default: "")
         mode = try args.string("mode", default: "observe")
-        if let raw = args["launch"] {
+        func flag(_ name: String) throws -> Bool? {
+            guard let raw = args[name] else { return nil }
             guard let flag = raw as? NSNumber, CFGetTypeID(flag) == CFBooleanGetTypeID() else {
-                throw Problem.invalid("launch must be a boolean.")
+                throw Problem.invalid("\(name) must be a boolean.")
             }
-            launch = flag.boolValue
+            return flag.boolValue
+        }
+        launch = try flag("launch") ?? false
+        returnToCodex = try flag("return_to_codex")
+        if args["focus_app"] != nil {
+            let app = try args.string("focus_app")
+            guard Self.validBundle(app), app != "com.openai.codex" else {
+                throw Problem.invalid("Use the bundle ID of an already running work app for focus_app.")
+            }
+            focusApp = app
         } else {
-            launch = false
+            focusApp = nil
         }
         guard ["observe", "act"].contains(mode) else { throw Problem.invalid("mode must be observe or act.") }
         guard task.utf16.count + context.utf16.count <= 700 else {
@@ -67,8 +80,7 @@ struct Request {
         if args["check_app"] != nil || args["check_text"] != nil {
             let app = try args.string("check_app")
             let expected = try args.string("check_text")
-            guard mode == "act", app.matches(#"\A[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+\z"#),
-                app != "com.openai.sky.dive", app.count <= 180, expected.utf16.count <= 256
+            guard mode == "act", Self.validBundle(app), expected.utf16.count <= 256
             else {
                 throw Problem.invalid(
                     "For an action check, set mode to act and supply a target bundle ID and a short exact label.")
@@ -78,8 +90,15 @@ struct Request {
             check = nil
         }
         wait = try args.waitSeconds(default: 25)
-        fingerprint = digest(
-            encode([task, context, mode, fields, check?.bundle ?? "", check?.targetHash ?? ""] as [Any]))
+        var identity: [Any] = [task, context, mode, fields, check?.bundle ?? "", check?.targetHash ?? ""]
+        // Preserve existing keys when no explicit work app was supplied.
+        if let focusApp { identity.append(focusApp) }
+        fingerprint = digest(encode(identity))
+    }
+
+    private static func validBundle(_ app: String) -> Bool {
+        app.count <= 180 && app != "com.openai.sky.dive"
+            && app.matches(#"\A[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+\z"#)
     }
 
     static func validKey(_ k: String) throws -> String {

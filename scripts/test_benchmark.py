@@ -30,16 +30,21 @@ class BenchmarkTests(unittest.TestCase):
             self.assertNotEqual(a["tool"], b["tool"])
 
     def test_both_commands_use_the_same_challenge(self):
-        args = argparse.Namespace(divetap="tap", rival="other", launch=True)
+        args = argparse.Namespace(divetap="tap", rival="other", launch=True, stay=True)
         keys = set()
         for case in schedule():
             argv = command(args, case)
             self.assertEqual(TASK, argv[-1])
             self.assertNotIn(DIGITS, argv[-1])
             if case["tool"] == TAP:
+                self.assertIn("--stay", argv)
+                args.stay = False
+                self.assertNotIn("--stay", command(args, case))
+                args.stay = True
                 self.assertEqual("--launch" in argv, case["state"] == "cold")
                 keys.add(argv[argv.index("--key") + 1])
             else:
+                self.assertNotIn("--stay", argv)
                 self.assertIn("--title", argv)
                 self.assertEqual("--no-launch" in argv, case["state"] != "cold")
         self.assertEqual(8, len(keys))

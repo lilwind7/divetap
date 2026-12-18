@@ -122,7 +122,9 @@ def score(tool, report, exit_code, clicks, expected):
 def command(args, case):
     if case["tool"] == TAP:
         launch = ["--launch"] if args.launch and case["state"] == "cold" else []
-        return [args.divetap, "run", "--act", *launch, "--key", "bench-" + secrets.token_hex(16), "--wait", "35", TASK]
+        stay = ["--stay"] if args.stay else []
+        return [args.divetap, "run", "--act", *launch, *stay, "--key", "bench-" + secrets.token_hex(16),
+                "--wait", "35", TASK]
     launch = [] if case["state"] == "cold" else ["--no-launch"]
     return [args.rival, "--title", "--keep-open", "--json", "--timeout", "35", *launch, TASK]
 
@@ -205,6 +207,7 @@ def main():
     parser.add_argument("--live", action="store_true", help="Allow GUI interaction and account usage")
     parser.add_argument("--allow-quit", action="store_true", help="Allow quitting an idle Skydive for cold cases")
     parser.add_argument("--launch", action="store_true", help="Use DiveTap's optional --launch for cold slots")
+    parser.add_argument("--stay", action="store_true", help="Disable the return to Codex for DiveTap 0.3+")
     args = parser.parse_args()
     if not 1 <= args.first <= args.last <= 16:
         parser.error("Invalid slot range")

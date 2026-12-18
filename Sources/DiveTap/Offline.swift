@@ -9,7 +9,7 @@ private final class Simulation: Desktop, TaskSource {
     var prompt = ""
     func latest() -> Int64 { 8 }
 
-    func submit(_ text: String, commit: () throws -> Void) throws {
+    func submit(_ text: String, focusApp: String?, commit: () throws -> Void) throws {
         try commit()
         sends += 1
         prompt = text

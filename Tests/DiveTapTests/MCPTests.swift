@@ -64,8 +64,12 @@ final class MCPTests: XCTestCase {
                 let flag = try XCTUnwrap(props["launch"] as? Object)
                 XCTAssertEqual(flag["default"] as? Bool, false)
                 XCTAssertEqual(flag["type"] as? String, "boolean")
+                XCTAssertEqual((props["return_to_codex"] as? Object)?["type"] as? String, "boolean")
+                XCTAssertEqual((props["focus_app"] as? Object)?["type"] as? String, "string")
             } else {
                 XCTAssertNil(props["launch"])
+                XCTAssertNil(props["return_to_codex"])
+                XCTAssertNil(props["focus_app"])
             }
         }
         XCTAssertThrowsError(try Tools.call("divetap_run", ["task": "Read", "launch": true], cancelled: { true })) {
@@ -81,5 +85,22 @@ final class MCPTests: XCTestCase {
         XCTAssertTrue(inbox.stopped(try XCTUnwrap(inbox.next())))
         inbox.finish()
         XCTAssertFalse(inbox.stopped(try XCTUnwrap(inbox.next())))
+    }
+
+    func testIdleWorkDoesNotHoldTheInboxLockOrDelayQueuedFrames() throws {
+        let inbox = Inbox()
+        let frame = try XCTUnwrap(
+            inbox.next {
+                XCTAssertFalse(inbox.closed)
+                inbox.enqueue(["id": 1])
+                return false
+            })
+        XCTAssertEqual(frame.message?["id"] as? Int, 1)
+        XCTAssertTrue(
+            inbox.next {
+                XCTFail("A request was already queued")
+                return false
+            } === frame)
+        inbox.finish()
     }
 }

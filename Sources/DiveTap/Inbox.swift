@@ -45,11 +45,28 @@ final class Inbox {
         condition.broadcast()
     }
 
-    func next() -> Frame? {
+    func next(onIdle: (() -> Bool)? = nil) -> Frame? {
+        var tick = onIdle
         condition.lock()
         defer { condition.unlock() }
-        while frames.isEmpty && !eof { condition.wait() }
+        while frames.isEmpty && !eof {
+            guard let poll = tick else {
+                condition.wait()
+                continue
+            }
+            if !condition.wait(until: Date(timeIntervalSinceNow: 0.15)), frames.isEmpty && !eof {
+                condition.unlock()
+                if !autoreleasepool(invoking: poll) { tick = nil }
+                condition.lock()
+            }
+        }
         return frames.first
+    }
+
+    var closed: Bool {
+        condition.lock()
+        defer { condition.unlock() }
+        return eof
     }
 
     func cancelled(_ frame: Frame) -> Bool {

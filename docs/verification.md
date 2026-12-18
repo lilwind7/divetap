@@ -40,4 +40,10 @@ python3 scripts/check_codex.py --live
 
 If the outcome is uncertain, inspect Skydive before another attempt. Click Stop or press Esc twice to interrupt it. The client prints status and timing without the random answer, receipt ID or profile path.
 
+## Check consecutive window returns
+
+With Codex Desktop in front, `make focus-check` exercises the visible test board and the return to Codex without sending a Skydive task. It also checks a mismatched window and a changed work process.
+
+For an optional end-to-end check, use `python3 scripts/check_codex.py --live-roundtrip` from Codex Desktop after building. This uses your screen and allowance for **two real Skydive tasks**. Keep private windows hidden. The same temporary thread first opens the failed row and verifies the code. After returning to Codex, it brings the board back for a read-only follow-up. The client checks the foreground application independently before requesting the asynchronous result and rejects another click. Keep the output local.
+
 For reproducible comparisons use the [benchmark instructions](benchmark.md). Keep the same hardware, Skydive version, app state and task distribution. Separate cold and warm starts, include preflight failures and report correctness and duplicate actions. Do not make a speed claim from one result.
