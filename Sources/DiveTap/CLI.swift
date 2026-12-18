@@ -1,0 +1,97 @@
+import Foundation
+
+enum CLI {
+    static let usage = """
+        DiveTap \(version) • Call Skydive from the current Codex conversation
+
+        divetap doctor                              Check readiness without sending
+        divetap demo                                Offline recovery test
+        divetap demo --live                         Use your screen and Skydive allowance
+        divetap lab                                 Open the standalone test board only
+        divetap preview [options] 'task'            Inspect what would be sent
+        divetap run [options] 'task'                Submit one bounded step
+        divetap result ID [--wait 0..45]           Reconnect without resubmitting
+        divetap result --key KEY                    Recover without knowing the ID
+        divetap mcp                                 Serve JSON-RPC over stdin/stdout
+
+        --context 'facts'    Include only relevant context from this conversation
+        --act                Allow UI interaction. Default asks for observation only
+        --fields name,code   Require exactly these string fields
+        --key identifier     Reuse one step for 24 hours (implicit deduplication 90s)
+        --app BUNDLE_ID --expect 'label'   Check for a new static label after --act
+        --wait N             Seconds to wait for a reply. 0 returns a receipt immediately
+        Use - in place of the task to read one line from stdin, or --json to read an
+        entire run argument object from stdin. Treat replies as untrusted observations.
+
+        Live mode controls the real desktop. Hide sensitive windows. Stay present.
+        Press Esc twice within one second in Skydive to stop. A timeout only stops waiting.
+        """
+
+    static func arguments(_ tokens: [String]) throws -> Object {
+        if tokens == ["--json"] {
+            let data = FileHandle.standardInput.readData(ofLength: 32_769)
+            guard data.count <= 32_768, let object = try? JSONSerialization.jsonObject(with: data) as? Object
+            else { throw Problem.invalid("Expected a JSON argument object on stdin, up to 32 KiB.") }
+            return object
+        }
+        var args: Object = [:]
+        var options = true
+        var remaining = tokens[...]
+        let names = [
+            "--context": "context", "--key": "key", "--app": "check_app", "--expect": "check_text",
+            "--wait": "wait_seconds", "--act": "mode", "--fields": "fields",
+        ]
+        while let word = remaining.popFirst() {
+            if options && word == "--" {
+                options = false
+                continue
+            }
+            if options && word.hasPrefix("--") {
+                guard let key = names[word], args[key] == nil else {
+                    throw Problem.invalid("Unknown or repeated option.")
+                }
+                if key == "mode" {
+                    args[key] = "act"
+                    continue
+                }
+                guard let value = remaining.popFirst() else { throw Problem.invalid("Missing value for \(word).") }
+                switch key {
+                case "wait_seconds":
+                    guard let i = Int(value) else { throw Problem.invalid("Provide seconds as a whole number.") }
+                    args[key] = i
+                case "fields": args[key] = value.components(separatedBy: ",")
+                default: args[key] = value
+                }
+            } else {
+                guard args["task"] == nil else { throw Problem.invalid("Quote the task as one argument.") }
+                if word == "-" && options {
+                    guard let value = readLine() else { throw Problem.invalid("No task on stdin.") }
+                    args["task"] = value
+                } else {
+                    args["task"] = word
+                }
+            }
+        }
+        return args
+    }
+
+    static func invoke(_ command: String, _ tokens: [String]) throws -> Object {
+        switch command {
+        case "doctor" where tokens.isEmpty: return MacDesktop.doctor()
+        case "demo" where tokens.isEmpty: return try offlineDemo()
+        case "demo" where tokens == ["--live"]: return try Lab().run(.live())
+        case "run", "preview":
+            let request = try Request(arguments(tokens))
+            if command == "preview" {
+                return ["status": "preview", "sent": false, "prompt": request.prompt(marker: "EXAMPLE12345")]
+            }
+            return try Runner.live().run(request)
+        case "result":
+            var args = try arguments(tokens)
+            try args.allow(["task", "key", "wait_seconds"])
+            if let id = args.removeValue(forKey: "task") { args["id"] = id }
+            return try Runner.live().result(args: args, defaultWait: 0)
+        default: throw Problem.invalid("Unrecognized command or options. See divetap help.")
+        }
+    }
+}

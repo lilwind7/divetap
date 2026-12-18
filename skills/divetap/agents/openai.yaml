@@ -1,0 +1,4 @@
+interface:
+  display_name: "DiveTap"
+  short_description: "Run a Skydive task from this Codex thread"
+  default_prompt: "Use $divetap to check the visible result in Skydive and continue this task here."

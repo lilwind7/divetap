@@ -1,0 +1,151 @@
+import Darwin
+import Foundation
+
+struct Evidence: Codable {
+    let check: Check
+    let pid: Int32
+    let launch: UInt64
+}
+
+/// No user prose or answers are stored here. The app itself can retain both.
+struct Ticket: Codable {
+    let id: String
+    let created: Double
+    let store: String
+    let floor: Int64
+    let keyHash: String?
+    let inputHash: String
+    let scopeHash: String?
+    let promptHash: String
+    let fields: [String]
+    let evidence: Evidence?
+    var row: Int64?
+    var submission: String?
+    var proof: Bool?
+    var replyHash: String?
+    var firstIncomplete: Double?
+    var marker: String { String(id.prefix(12)).uppercased() }
+
+    init(_ request: Request, source: TaskSource, evidence: Evidence?, time: Double) throws {
+        id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+        created = time
+        store = source.identity
+        floor = try source.latest()
+        keyHash = request.key.map(digest)
+        inputHash = request.fingerprint
+        scopeHash = request.scopeHash
+        fields = request.fields
+        self.evidence = evidence
+        promptHash = digest(request.prompt(marker: String(id.prefix(12)).uppercased()))
+    }
+
+    mutating func bind(_ task: NativeTask) throws {
+        guard task.id > floor, row == nil || row == task.id,
+            submission == nil || submission == task.submission
+        else { throw TaskStore.changed }
+        row = task.id
+        submission = task.submission
+    }
+}
+
+/// Hold this lock for one call. flock is released by the kernel even if the client exits.
+/// A ticket is committed *before* Return, so a killed MCP process can never silently resend.
+final class Ledger {
+    static let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
+        "Library/Application Support/DiveTap")
+    private static let problem = Problem(
+        "ledger_unavailable",
+        "Cannot safely read or save DiveTap's private receipts. Check ownership, permissions and available space.")
+    private let lock: Int32
+    private let url: URL
+    private(set) var tickets: [Ticket]
+    private static let day: Double = 86_400
+
+    init(root: URL = Ledger.root, now: Double = Date().timeIntervalSince1970) throws {
+        url = root.appendingPathComponent("receipts.json")
+        do {
+            try FileManager.default.createDirectory(
+                at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        } catch { throw Self.problem }
+        var info = stat()
+        guard lstat(root.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR, info.st_uid == getuid(),
+            info.st_mode & 0o077 == 0
+        else { throw Self.problem }
+        let fd = open(
+            root.appendingPathComponent("desktop.lock").path, O_CREAT | O_NOFOLLOW | O_CLOEXEC | O_RDWR, 0o600)
+        guard fd >= 0 else { throw Self.problem }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+            close(fd)
+            throw Problem(
+                "desktop_locked",
+                "Another DiveTap call holds this desktop. Wait for its result. Do not send another task.")
+        }
+        do {
+            if lstat(url.path, &info) == 0 {
+                guard info.st_mode & S_IFMT == S_IFREG, info.st_uid == getuid(), info.st_mode & 0o077 == 0,
+                    info.st_size <= 4_194_304
+                else { throw Self.problem }
+                let recorded = try JSONDecoder().decode([Ticket].self, from: Data(contentsOf: url))
+                tickets = recorded.filter { now - $0.created < Self.day }
+            } else if errno == ENOENT {
+                tickets = []
+            } else {
+                throw Self.problem
+            }
+        } catch {
+            close(fd)
+            throw Self.problem
+        }
+        lock = fd
+    }
+
+    deinit { close(lock) }
+
+    func previous(_ request: Request, now: Double) throws -> Ticket? {
+        if let key = request.key {
+            let token = digest(key)
+            guard let found = tickets.last(where: { $0.keyHash == token }) else { return nil }
+            guard found.inputHash == request.fingerprint else {
+                throw Problem(
+                    "key_conflict",
+                    "This key already identifies different input. Inspect the original result or choose a new key for a separate step."
+                )
+            }
+            return found
+        }
+        return tickets.last {
+            $0.keyHash == nil && $0.scopeHash == request.scopeHash && $0.inputHash == request.fingerprint
+                && now - $0.created < 90
+        }
+    }
+
+    func ticket(_ id: String) throws -> Ticket {
+        guard let found = tickets.last(where: { $0.id == id }) else {
+            throw Problem("unknown_id", "No local DiveTap receipt with this ID exists within the last 24 hours.")
+        }
+        return found
+    }
+
+    func ticket(key: String) throws -> Ticket {
+        let token = digest(try Request.validKey(key))
+        guard let found = tickets.last(where: { $0.keyHash == token }) else {
+            throw Problem("unknown_key", "This step key has no receipt in the last 24 hours. No action was sent.")
+        }
+        return found
+    }
+
+    func save(_ ticket: Ticket) throws {
+        if let i = tickets.firstIndex(where: { $0.id == ticket.id }) {
+            tickets[i] = ticket
+        } else {
+            guard tickets.count < 2000 else { throw Self.problem }
+            tickets.append(ticket)
+        }
+        do {
+            let data = try JSONEncoder().encode(tickets)
+            guard data.count <= 4_194_304 else { throw Self.problem }
+            try data.write(to: url, options: .atomic)
+            guard chmod(url.path, 0o600) == 0 else { throw Self.problem }
+        } catch { throw Self.problem }
+    }
+}

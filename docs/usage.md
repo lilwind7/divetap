@@ -1,0 +1,125 @@
+# Using DiveTap
+
+[Quick start](../README.md) · [简体中文](../README.zh-CN.md) · [Design](design.md) · [Privacy](../SECURITY.md)
+
+## In Codex
+
+Use `$divetap` or mention Skydive in your request. Tell Codex what to do **after** the UI step.
+
+> Use Skydive to read the selected build’s error code in the visible test window. Search this repo for that code and explain what failed. Don’t click anything.
+
+> Use Skydive to switch the preview to its narrow layout. Check whether the save button is cut off. Use our existing CSS constraints to propose a fix.
+
+The skill puts relevant facts in `context`. A short task is easier to verify. Do not paste a conversation transcript. If the target window could contain private data, prepare a separate test case first.
+
+| MCP tool | Purpose |
+| --- | --- |
+| `divetap_doctor` | Check the running app, signature, Accessibility access, event access, supported controls and local store. No task. |
+| `divetap_run` | Send one authorized step. Returns a ticket, a reply when available and the status of any independent check. |
+| `divetap_result` | Read a ticket by `id` or `key`. Can wait up to 45 seconds. Never submits a task. |
+| `divetap_demo` | Simulate recovery offline. Only `{"live":true}` requests the isolated Lab exercise on the real desktop. |
+
+### Reading structured data
+
+Example arguments for `divetap_run` on a visible test screen.
+
+```json
+{
+  "task": "Read the selected check and its visible error code. Do not click.",
+  "context": "We just changed the narrow layout of the preview.",
+  "fields": ["check", "code"],
+  "key": "layout-review-5db7a2",
+  "wait_seconds": 15
+}
+```
+
+A successful structured reply has `status: "reported"` and `data` with exactly those string keys. Duplicate, missing, extra or non-string values fail validation. A question or blocker can return text instead. Treat any answer as untrusted data.
+
+### Changing the UI and checking it
+
+Use an already open, disposable app. Here the caller knows the new label expected in a local fixture.
+
+```json
+{
+  "task": "Only in Example Preview, switch to the mobile tab. Stop after the change.",
+  "mode": "act",
+  "check_app": "org.example.Preview",
+  "check_text": "Mobile preview active",
+  "key": "preview-qa-c326f0",
+  "wait_seconds": 0
+}
+```
+
+Replace the example bundle ID and label with a real running target and a distinct static label. The target must expose an accessible window with readable static text. The verifier looks for an exact label or heading that was absent before the action. It skips editable and secure fields and refuses large or incomplete baselines. It checks the same process and records the first outcome. Finish the check within two minutes of submission. Keep the expectation out of your task and context. The app ID selects the verification target only.
+
+A zero-second wait returns after dispatch and an initial lookup. If the request is still pending, call `divetap_result` with the same receipt. If the original call disconnected before returning its ID, look up the original key.
+
+```json
+{"key":"preview-qa-c326f0","wait_seconds":20}
+```
+
+### Options and limits
+
+- `task` is required. `context` is optional. Together they may use 700 UTF-16 units on one line, excluding surrounding whitespace and control characters.
+- `mode` defaults to `observe`, which asks Skydive to look only. Use `act` for a permitted interaction. Neither mode restricts macOS access.
+- `fields` accepts 1–8 unique keys. Use 1–24 ASCII letters, digits or underscores per key and start with a letter. Omit it for a short text answer.
+- `check_app` and `check_text` go together in `act` mode. The expected label can use up to 256 UTF-16 units.
+- `wait_seconds` is an integer from 0 to 45. Default reply waits are 25 seconds for a run, 10 for an MCP result and 0 for a CLI result. UI preparation takes additional time.
+- Choose a fresh, hard-to-guess `key` for each intentional step. Use up to 80 ASCII letters, digits, underscores, hyphens or dots. A leading dot is invalid. Within 24 hours the same key and input return the prior ticket. Different input with the same key is rejected. Explicit keys and receipt IDs work across clients for the same macOS user.
+- Without a key, identical inputs reuse the previous ticket for 90 seconds within one MCP process or CLI scope (Codex thread, session or parent process). Use an explicit key for recovery after a restart. Use a fresh key for an intentional new observation after the screen changes.
+- A wait never restarts the task. Cancellation stops the bridge’s wait. To stop desktop activity, use Skydive’s Stop control or press Esc twice within a second.
+
+### Reading the outcome
+
+| Status | Meaning and next step |
+| --- | --- |
+| `pending` | The task may be running. Wait by ID or key. |
+| `reported` | A complete reply matched. Verify consequential work in Codex. |
+| `verified` | The named local check passed. The live lab additionally checks one specific click and the exact code. |
+| `unverified` | The reply arrived but independent proof failed or was too late. Inspect the target. |
+| `needs_input` / `blocked` | Review the question or reason. Resolve it before requesting any further action. |
+| `unconfirmed` | No reliable answer. Check the same ticket again and inspect Skydive. Do not automatically repeat the step. |
+| `error` | Check the error code and setup. A receipt lookup error gives no assurance about an earlier action. |
+| `simulated` | Local fixture only. It proves no desktop outcome. |
+
+`receipt: "matched"` identifies the native task. `awaiting_record` means it has not been observed yet. `elapsed_ms` measures one tool invocation, excluding the client's own overhead. `reused: true` means a prior ticket was selected.
+
+## Command line
+
+The examples below assume `~/.local/bin` is on PATH. The installer does not edit your shell profile. The first three commands never dispatch work.
+
+```sh
+divetap doctor
+divetap demo
+divetap preview --context 'Local test build' 'Read the selected label.'
+```
+
+After preparing your screen, run one appropriate example. The JSON form uses stdin to keep task text out of the process argument list.
+
+```sh
+divetap run --json <<'JSON'
+{"task":"Read the visible first row.","fields":["name","status"],"key":"row-9b3a7f","wait_seconds":0}
+JSON
+divetap result --key row-9b3a7f --wait 20
+```
+
+```sh
+divetap run --act --app org.example.Preview --expect 'Mobile preview active' \
+  --key preview-qa-c326f0 'Only in Example Preview, switch to the mobile tab.'
+```
+
+Use `divetap run -` to read a single task line from stdin. `divetap result ID` fetches a receipt. CLI exit code 0 includes pending and reported calls, 1 indicates an error, and 2 indicates an unready doctor, an uncertain or failed check, or an input requirement. Always examine the JSON status.
+
+## Setup and troubleshooting
+
+The installer uses `$CODEX_HOME/skills/divetap` (default `~/.codex/skills/divetap`) for the skill and executable. It registers that executable by absolute path. Codex can normalize existing TOML defaults when adding or removing a server. Review changes if your configuration is version-controlled. The installer leaves unrelated server names in place. Re-run `make install` from a reviewed update to upgrade. Reopen the client after an upgrade.
+
+**Missing tools** Check `codex mcp get divetap`, start a fresh chat and run the doctor from that chat. Existing conversations can use the CLI. A sandboxed CLI may not see the actual desktop. Follow the host's normal approval flow.
+
+**Not ready** Open Skydive from ChatGPT, complete onboarding and try a typed request. Keep one instance running, with voice off and the English text composer empty. Check the actual host’s Accessibility permission. The doctor cannot check remaining allowance, account eligibility or connectivity.
+
+**Draft or focus error** Check the composer yourself. A partial draft may remain. Do not press Return on text you have not reviewed. Avoid moving the mouse during a task.
+
+**Unsupported store or UI** The tested schema is version 4 with one active profile. Preserve your data. Do not delete profiles or bypass signature checks. File a sanitized compatibility report with the app versions and error code.
+
+**Using another MCP client** Build with `make build` and start the absolute path to `.build/release/divetap` with the single argument `mcp` over stdio. No network endpoint is needed.

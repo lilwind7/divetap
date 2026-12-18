@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="490" viewBox="0 0 1120 490" role="img" aria-labelledby="title desc">
+  <title id="title">DiveTap runs a Skydive step inside a Codex conversation</title>
+  <desc id="desc">Illustration of the local build-check lab. Skydive clicks View log on the failed row. Codex gets the six-digit code, and DiveTap independently checks the new label.</desc>
+  <defs>
+    <linearGradient id="night" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#101d2c"/><stop offset=".67" stop-color="#102a37"/><stop offset="1" stop-color="#124449"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#afddd4" opacity=".14"/>
+    </pattern>
+    <style>
+      text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+      .mono{font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+      .meta{font-weight:600;letter-spacing:2px;font-size:14px}
+      .body{font-size:21px;fill:#f4fafd}
+      .item{font-size:18px;fill:#203244;font-weight:600}
+      .ok{font-size:16px;fill:#087363;font-weight:600}
+      .action{font-size:15px;font-weight:600;text-anchor:middle}
+      .cursor{opacity:0}
+      .wait{opacity:0}
+      .before{opacity:0}
+      @media (prefers-reduced-motion:no-preference){
+        .cursor{animation:point 8s infinite ease-in-out}
+        .new{animation:reveal 8s infinite}
+        .before{animation:hide 8s infinite}
+        .result{animation:answer 8s infinite}
+        .wait{animation:waiting 8s infinite}
+        .pulse{animation:ping 8s infinite;transform-box:fill-box;transform-origin:center}
+        .cursor,.new,.before,.result,.wait,.pulse{animation-delay:-5.65s}
+      }
+      @keyframes point{0%,12%{opacity:0;transform:translate(-210px,112px)} 17%{opacity:1} 35%,49%{opacity:1;transform:translate(0,0)} 56%,100%{opacity:0;transform:translate(22px,28px)}}
+      @keyframes reveal{0%,40%,98%,100%{opacity:0} 44%,94%{opacity:1}}
+      @keyframes hide{0%,39%,99%,100%{opacity:1} 41%,96%{opacity:0}}
+      @keyframes answer{0%,62%,98%,100%{opacity:0} 67%,94%{opacity:1}}
+      @keyframes waiting{0%,10%,62%,100%{opacity:0} 14%,59%{opacity:1}}
+      @keyframes ping{0%,37%,51%,100%{opacity:0;transform:scale(.55)} 40%{opacity:.8;transform:scale(.75)} 50%{opacity:0;transform:scale(2)}}
+    </style>
+  </defs>
+  <rect width="1120" height="490" rx="24" fill="url(#night)"/>
+  <rect width="1120" height="490" rx="24" fill="url(#dots)"/>
+  <g transform="translate(47 35)">
+    <rect width="53" height="53" rx="16" fill="#67f1c8"/>
+    <path d="M15 14v13a12 12 0 0 0 24 0v-4m-8 6 8-8 8 8" transform="translate(-2)" fill="none" stroke="#0d2833" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="13" cy="14" r="3.5" fill="#0d2833"/>
+  </g>
+  <text x="116" y="75" font-size="40" font-weight="750" fill="#f1fbfc" letter-spacing="-1.5">DiveTap</text>
+  <text x="1073" y="69" font-size="22" fill="#c4dce2" text-anchor="end">Call Skydive from your Codex thread.</text>
+
+  <rect x="46" y="120" width="452" height="325" rx="19" fill="#0b1924" stroke="#304954" stroke-width="1.5"/>
+  <circle cx="74" cy="149" r="4.5" fill="#65ebc4"/>
+  <text class="mono meta" x="91" y="154" fill="#9dc7cd">CODEX</text>
+  <path d="M47 176h450" stroke="#2b414d"/>
+  <text x="71" y="217" class="body"><tspan font-weight="650" fill="#6cf0ca">$divetap</tspan><tspan dx="10">Open the failed check.</tspan></text>
+  <text x="71" y="248" class="body">Bring back its error code.</text>
+  <text class="mono" x="72" y="301" font-size="16" fill="#9ebbc8">→ divetap_run</text>
+  <text class="mono" x="72" y="331" font-size="16" fill="#9ebbc8">← divetap_result</text>
+  <text class="wait mono" x="74" y="402" font-size="17" fill="#90b4c4">Waiting for Skydive…</text>
+  <g class="result">
+    <rect x="68" y="361" width="407" height="61" rx="11" fill="#123738"/>
+    <path d="m90 391 6 6 11-13" stroke="#77f4cb" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <text x="121" y="398" font-weight="650" font-size="20" fill="#93ffda">Verified</text>
+    <text class="mono" x="451" y="399" text-anchor="end" font-size="23" fill="#dafff3">481306</text>
+  </g>
+
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7">
+    <path d="M518 238h52l-9-9m9 9-9 9" stroke="#a9d3d6"/>
+    <path class="result" d="M570 329h-52l9-9m-9 9 9 9" stroke="#64ecc0"/>
+  </g>
+
+  <rect x="591" y="120" width="483" height="325" rx="19" fill="#f5f8fa"/>
+  <text class="mono meta" x="615" y="154" fill="#077365">DIVETAP LAB</text>
+  <text x="615" y="192" font-size="25" font-weight="700" fill="#142635">Build checks</text>
+  <text x="1049" y="190" font-size="15" text-anchor="end" fill="#566c7e">2 passed · 1 failed</text>
+  <g fill="white" stroke="#dfe8ef">
+    <rect x="613" y="210" width="439" height="49" rx="10"/>
+    <rect x="613" y="266" width="439" height="49" rx="10"/>
+    <rect x="613" y="322" width="439" height="49" rx="10"/>
+  </g>
+  <text class="item" x="631" y="241">Unit tests</text>
+  <text class="item" x="631" y="297">Layout snapshots</text>
+  <text class="item" x="631" y="353">Accessibility</text>
+  <text class="ok" x="827" y="241">✓ Passed</text>
+  <text x="827" y="297" font-size="16" font-weight="650" fill="#ba3629">✕ Failed</text>
+  <text class="ok" x="827" y="353">✓ Passed</text>
+  <rect x="933" y="219" width="104" height="31" rx="8" fill="#e6edf2"/>
+  <rect x="933" y="275" width="104" height="31" rx="8" fill="#126d61"/>
+  <rect x="933" y="331" width="104" height="31" rx="8" fill="#e6edf2"/>
+  <text class="action" x="985" y="240" fill="#344b61">View log</text>
+  <text class="action" x="985" y="296" fill="#fff">View log</text>
+  <text class="action" x="985" y="352" fill="#344b61">View log</text>
+  <text class="before mono" x="617" y="415" font-size="16" fill="#5c7180">Select a check to inspect its log.</text>
+  <g class="new">
+    <text x="617" y="416" font-size="18" fill="#263a4c">Failure code</text>
+    <text class="mono" x="1040" y="417" font-size="23" font-weight="700" text-anchor="end" fill="#0d6859">481306</text>
+  </g>
+  <circle class="pulse" cx="1006" cy="294" r="19" stroke="#17baa2" stroke-width="3" fill="none" opacity="0"/>
+  <g class="cursor">
+    <path d="M1006 294l5 35 9-10 11 17 7-5-11-17 14-3Z" fill="#142836" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+</svg>

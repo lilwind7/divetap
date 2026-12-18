@@ -1,0 +1,43 @@
+# Verification
+
+[Quick start](../README.md) · [Run a check](../CONTRIBUTING.md) · [简体中文](../README.zh-CN.md)
+
+## One live Codex run
+
+On December 18, 2026 we exercised a native Swift build on Apple silicon with macOS 26.6.2, Codex CLI 0.162.1 and Skydive 26.1216.1002597. The composer was already open and empty.
+
+The [test client](../scripts/check_codex.py) started an ephemeral Codex app-server thread and called the registered MCP tools directly. This tests Codex transport and the actual desktop round trip. It excludes model reasoning, setup, app-server startup and natural-language tool selection.
+
+1. A separate local app randomized one failed build check and a six-digit code. The code stayed hidden until the correct button was clicked.
+2. The client called `divetap_run` with a short task and a separate context field. The local verifier knew the expected label. The Skydive prompt contained no expected code.
+3. The client called `divetap_result` in the same thread with the returned ticket ID. It checked the new static label, compared the returned digits to the window’s independent event and required exactly one click on the right row.
+
+```json
+{"first_status":"pending","dispatch_ms":534}
+{"status":"verified","verified":true,"check":"new_static_label","wait_ms":6552,"clicks":1,"right_button":true,"same_id":true,"code_matches":true}
+```
+
+The sum of the two instrumented calls was **7.086 seconds**. A separate CLI live demo verified one click and an exact random code in **10.54 seconds**. The README visual is an illustration with sample digits. These observations do not establish a median, a reliability rate or a speedup over another tool.
+
+## What failed along the way
+
+Two earlier preflight attempts stopped before sending a task. One did not find the composer within three seconds after opening it. The other could not identify a test app launched from the shell because macOS supplied no launch date.
+
+We extended the bounded cold-open check and now use the kernel process start time for independent checks. The process fix passed an isolated AppKit test and the live Codex run above. The cold-open change still needs a fresh cold-start trial. Keeping an empty text composer ready is the best-tested path.
+
+Later offline changes tightened duplicate scoping, cancellation, key-based recovery and reply binding. We recovered the live receipt through a fresh Codex process using the installed binary without submitting the task again.
+
+## Reproduce it
+
+From a checkout with Codex CLI installed, use `make codex-check` to register the binary under a temporary Codex home, inspect the four tools and run the simulation. This leaves your usual configuration alone. Some Codex versions attempt background connections from that temporary unauthenticated home. The test starts no model turn.
+
+A live test uses the visible desktop and allowance. Finish Skydive onboarding, leave the composer empty, hide private windows and watch the test. Run once.
+
+```sh
+make build
+python3 scripts/check_codex.py --live
+```
+
+If the outcome is uncertain, inspect Skydive before another attempt. Click Stop or press Esc twice to interrupt it. The client prints status and timing without the random answer, receipt ID or profile path.
+
+For a fair comparison, keep the same hardware, Skydive version, app state and task distribution. Separate cold and warm starts, include preflight failures and report correctness, duplicate actions, median and p95 across multiple runs. Do not make a speed claim from one result.

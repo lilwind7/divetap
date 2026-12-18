@@ -1,0 +1,203 @@
+import Foundation
+import XCTest
+
+@testable import DiveTap
+
+final class Fake: Desktop, TaskSource {
+    var identity = "fixture"
+    var count = 0
+    var mode = "active"
+    var reply = "OK a sample"
+    var submission = "first"
+    var beforeCommit: () throws -> Void = {}
+    var afterCommit: () throws -> Void = {}
+    var proof = false
+    var didCheck = 0
+    var text = ""
+    var floor: Int64 = 42
+    var reason: String?
+    func submit(_ text: String, commit: () throws -> Void) throws {
+        self.text = text
+        try beforeCommit()
+        try commit()
+        count += 1
+        try afterCommit()
+    }
+
+    func latest() -> Int64 { floor }
+
+    func lookup(_ ticket: Ticket) throws -> NativeTask? {
+        if mode == "absent" { return nil }
+        return NativeTask(
+            id: 43, submission: submission, state: mode, reason: reason, title: reply + " " + ticket.marker)
+    }
+
+    func baseline(_ check: Check) throws -> Evidence {
+        Evidence(check: check, pid: 100, launch: 1)
+    }
+
+    func verify(_ evidence: Evidence) -> Bool {
+        didCheck += 1
+        return proof
+    }
+}
+
+final class RunnerTests: XCTestCase {
+    var dir: URL!
+    var fake: Fake!
+    var runner: Runner!
+    let args: Object = ["task": "Read the check", "wait_seconds": 0]
+    var now = Date().timeIntervalSince1970
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        fake = Fake()
+        runner = Runner(
+            ledger: try Ledger(root: dir), source: fake, desktop: fake, now: { [unowned self] in self.now })
+    }
+
+    override func tearDownWithError() throws {
+        runner = nil
+        if let dir { try FileManager.default.removeItem(at: dir) }
+    }
+
+    func testRestartAndDuplicate() throws {
+        let request = try Request(args)
+        let sent = try runner.run(request)
+        XCTAssertEqual(sent["status"] as? String, "pending")
+        let id = try XCTUnwrap(sent["id"] as? String)
+        XCTAssertThrowsError(try Ledger(root: dir))
+        runner = nil
+        fake.mode = "done"
+        runner = Runner(ledger: try Ledger(root: dir), source: fake, desktop: fake)
+        let result = try runner.result(id: id, wait: 0)
+        XCTAssertEqual(result["status"] as? String, "reported")
+        XCTAssertEqual(result["answer"] as? String, "a sample")
+        XCTAssertEqual(result["verified"] as? Bool, false)
+        XCTAssertEqual(try runner.run(request)["reused"] as? Bool, true)
+        XCTAssertEqual(fake.count, 1)
+    }
+
+    func testDurableTicketBeforeReturnEvenOnDisconnect() throws {
+        fake.afterCommit = { throw Problem("lost", "disconnect") }
+        let request = try Request(args)
+        let status = try runner.run(request)
+        XCTAssertEqual(status["status"] as? String, "unconfirmed")
+        fake.mode = "done"
+        XCTAssertEqual(try runner.run(request)["answer"] as? String, "a sample")
+        XCTAssertEqual(fake.count, 1)
+    }
+
+    func testChangedSubmissionAndReasonCannotClaimSuccess() throws {
+        let first = try runner.run(Request(args))
+        let id = try XCTUnwrap(first["id"] as? String)
+        fake.mode = "done"
+        fake.submission = "another"
+        XCTAssertEqual(try runner.result(id: id, wait: 0)["code"] as? String, "store_changed")
+        fake.submission = "first"
+        fake.reason = "failed"
+        XCTAssertEqual(try runner.result(id: id, wait: 0)["status"] as? String, "unconfirmed")
+    }
+
+    func testUnrelatedNativeTaskRacingCommit() throws {
+        fake.beforeCommit = { [unowned self] in self.fake.floor += 1 }
+        XCTAssertThrowsError(try runner.run(Request(args)))
+        XCTAssertEqual(fake.count, 0)
+        XCTAssertTrue(runner.ledger.tickets.isEmpty)
+    }
+
+    func testCancellationBeforeSend() throws {
+        runner.interrupted = { true }
+        XCTAssertThrowsError(try runner.run(Request(args)))
+        XCTAssertEqual(fake.count, 0)
+    }
+
+    func testExplicitKeyCanRecoverWithoutDispatch() throws {
+        let input = try Request(["task": "Get label", "key": "entry-91", "wait_seconds": 0])
+        let sent = try runner.run(input)
+        fake.mode = "done"
+        let answer = try runner.result(args: ["key": "entry-91"], defaultWait: 0)
+        XCTAssertEqual(sent["id"] as? String, answer["id"] as? String)
+        XCTAssertThrowsError(try runner.result(args: ["key": "unknown"], defaultWait: 0))
+        XCTAssertThrowsError(try runner.result(args: ["key": "entry-91", "id": "ambiguous"], defaultWait: 0))
+        XCTAssertEqual(fake.count, 1)
+    }
+
+    func testImplicitDuplicateIsLocalToOneClient() throws {
+        fake.mode = "done"
+        let first = try runner.run(Request(args, scope: "chat-a"))
+        let second = try runner.run(Request(args, scope: "chat-b"))
+        XCTAssertNotEqual(first["id"] as? String, second["id"] as? String)
+        XCTAssertEqual(fake.count, 2)
+        fake.reply = "OK changed"
+        let lookup = try runner.result(id: XCTUnwrap(second["id"] as? String), wait: 0)
+        XCTAssertEqual(lookup["code"] as? String, "store_changed")
+    }
+
+    func testBusyAndExplicitKey() throws {
+        let keyed = try Request(["task": "A", "key": "job-1", "wait_seconds": 0])
+        _ = try runner.run(keyed)
+        XCTAssertThrowsError(try runner.run(Request(args)))
+        XCTAssertThrowsError(try runner.run(Request(["key": "job-1", "task": "B"])))
+        now += 200
+        XCTAssertEqual(try runner.run(keyed)["reused"] as? Bool, true)
+        XCTAssertEqual(fake.count, 1)
+    }
+
+    func testNoRecordCannotBeMistakenForCompletion() throws {
+        fake.mode = "absent"
+        let id = try XCTUnwrap(try runner.run(Request(args))["id"] as? String)
+        XCTAssertThrowsError(try runner.run(Request(["task": "Other task"])))
+        now += 15
+        XCTAssertEqual(try runner.result(id: id, wait: 0)["code"] as? String, "no_matching_record")
+    }
+
+    func testVerificationIsIndependentAndSticky() throws {
+        fake.mode = "done"
+        let request = try Request([
+            "mode": "act", "task": "Use the demo", "check_app": "local.lab",
+            "check_text": "Expected 482", "context": "A private hint", "key": "private-key",
+        ])
+        let out = try runner.run(request)
+        XCTAssertEqual(out["status"] as? String, "unverified")
+        XCTAssertTrue(fake.text.contains("A private hint"))
+        XCTAssertFalse(fake.text.contains("Expected 482"))
+        fake.proof = true
+        XCTAssertEqual(try runner.run(request)["status"] as? String, "unverified")
+        XCTAssertEqual(fake.didCheck, 1)
+        let file = dir.appendingPathComponent("receipts.json")
+        let data = try String(contentsOf: file, encoding: .utf8)
+        for text in ["Expected 482", "A private hint", "a sample", "Use the demo", "private-key"] {
+            XCTAssertFalse(data.contains(text))
+        }
+        let flags = try FileManager.default.attributesOfItem(atPath: file.path)
+        XCTAssertEqual(flags[.posixPermissions] as? Int, 0o600)
+    }
+
+    func testPositiveIndependentProof() throws {
+        fake.mode = "done"
+        fake.proof = true
+        let out = try runner.run(
+            Request(["mode": "act", "task": "Try it", "check_app": "local.app", "check_text": "Ok"]))
+        XCTAssertEqual(out["status"] as? String, "verified")
+        XCTAssertEqual(out["verified"] as? Bool, true)
+    }
+
+    func testBrokenTitleNeverSucceeds() throws {
+        fake.mode = "done"
+        fake.reply = "OK <answer>"
+        let sent = try runner.run(Request(["task": "Check", "wait_seconds": 0]))
+        now += 2
+        let out = try runner.result(id: XCTUnwrap(sent["id"] as? String), wait: 0)
+        XCTAssertEqual(out["code"] as? String, "missing_or_invalid_title")
+        XCTAssertNil(out["answer"])
+    }
+
+    func testBlockedAndQuestion() throws {
+        fake.mode = "done"
+        fake.reply = "ASK Which row?"
+        XCTAssertEqual(try runner.run(Request(args))["question"] as? String, "Which row?")
+        fake.reply = "NO Not visible"
+        XCTAssertEqual(try runner.run(Request(["task": "Another"]))["reason"] as? String, "Not visible")
+    }
+}

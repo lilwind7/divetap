@@ -1,0 +1,25 @@
+name: macOS checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the protocol, ledger and disposable task stores
+        run: swift test
+      - name: Build the native release
+        run: swift build -c release
+      - name: Exercise recovery without a desktop
+        run: |
+          .build/release/divetap demo
+          .build/release/divetap preview --fields check,code 'Read the failed check and error code.'
+          bash -n scripts/setup.sh
+          bash -n scripts/check_install.sh
