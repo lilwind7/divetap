@@ -16,6 +16,8 @@ Codex knows what you just built. It sends one short instruction to [OpenAI Skydi
 
 In [one live Codex test](docs/verification.md), the first call returned a ticket in **534 ms**. The next call got the correct six-digit code in **6.552 s**. The test window recorded one click on the right row. The illustration above uses sample data.
 
+**Carry the right details into the next step.** If you switch from East to West, Codex should name West and the exact order ID in its next request. DiveTap catches common ambiguous follow-ups before dispatch and can compare a reply with a reference that stays local. [How follow-ups work](docs/usage.md#checking-a-follow-up)
+
 ## Quick start
 
 Use a Mac running **macOS 26+**, [Skydive set up in ChatGPT](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), the [Codex CLI](https://developers.openai.com/codex/cli/) and Xcode 26 or compatible Command Line Tools. Try a typed request manually first. Keep Skydive in English with voice off and no draft.

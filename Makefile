@@ -9,6 +9,7 @@ test:
 
 check: build test
 	.build/release/divetap demo
+	python3 -B scripts/check_context.py .build/release/divetap --require-pass
 	bash scripts/check_install.sh
 
 install: build

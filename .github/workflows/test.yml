@@ -24,3 +24,4 @@ jobs:
           bash -n scripts/setup.sh
           bash -n scripts/check_install.sh
           python3 scripts/test_benchmark.py
+          python3 -B scripts/check_context.py .build/release/divetap --require-pass

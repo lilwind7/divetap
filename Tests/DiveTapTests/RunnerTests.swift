@@ -221,9 +221,64 @@ final class RunnerTests: XCTestCase {
         fake.mode = "done"
         fake.proof = true
         let out = try runner.run(
-            Request(["mode": "act", "task": "Try it", "check_app": "local.app", "check_text": "Ok"]))
+            Request([
+                "mode": "act", "task": "Click Try once in the test board.", "check_app": "local.app",
+                "check_text": "Ok",
+            ]))
         XCTAssertEqual(out["status"] as? String, "verified")
         XCTAssertEqual(out["verified"] as? Bool, true)
+    }
+
+    func testAnswerCheckSurvivesRestartAndCannotUpgradeReportedToVerified() throws {
+        let request = try Request(["task": "Read code", "expect_answer": "004238", "wait_seconds": 0])
+        let sent = try runner.run(request)
+        let id = try XCTUnwrap(sent["id"] as? String)
+        XCTAssertNil(sent["answer_match"])
+        XCTAssertFalse(fake.text.contains("004238"))
+        runner = nil
+        fake.mode = "done"
+        fake.reply = "OK 004238"
+        runner = Runner(ledger: try Ledger(root: dir), source: fake, desktop: fake)
+        let out = try runner.result(id: id, wait: 0)
+        XCTAssertEqual(out["answer_match"] as? Bool, true)
+        XCTAssertEqual(out["status"] as? String, "reported")
+        XCTAssertEqual(out["verified"] as? Bool, false)
+        let saved = try String(contentsOf: dir.appendingPathComponent("receipts.json"), encoding: .utf8)
+        XCTAssertFalse(saved.contains("004238"))
+        XCTAssertThrowsError(try runner.run(Request(["task": "Read code"]))) {
+            XCTAssertEqual(($0 as? Problem)?.code, "check_conflict")
+        }
+        XCTAssertEqual(fake.count, 1)
+    }
+
+    func testWrongAnswerOverridesLabelSuccessAndDoesNotRedispatch() throws {
+        fake.mode = "done"
+        fake.proof = true
+        fake.reply = "OK 4238"
+        var input: Object = [
+            "key": "same-step", "mode": "act", "task": "Show code", "check_app": "local.lab",
+            "check_text": "Opened", "expect_answer": "004238",
+        ]
+        let result = try runner.run(Request(input))
+        XCTAssertEqual(result["label_match"] as? Bool, true)
+        XCTAssertEqual(result["answer_match"] as? Bool, false)
+        XCTAssertEqual(result["status"] as? String, "unverified")
+        XCTAssertEqual(result["answer"] as? String, "4238")
+        input["expect_answer"] = "4238"
+        XCTAssertThrowsError(try runner.run(Request(input))) {
+            XCTAssertEqual(($0 as? Problem)?.code, "check_conflict")
+        }
+        let saved = try runner.result(args: ["key": "same-step"], defaultWait: 0)
+        XCTAssertEqual(saved["answer_match"] as? Bool, false)
+        XCTAssertEqual(fake.count, 1)
+    }
+
+    func testQuestionsCannotPassAnAnswerCheck() throws {
+        fake.mode = "done"
+        fake.reply = "ASK Which account?"
+        let result = try runner.run(Request(["task": "Read code", "expect_answer": "Which account?"]))
+        XCTAssertEqual(result["status"] as? String, "needs_input")
+        XCTAssertNil(result["answer_match"])
     }
 
     func testBrokenTitleNeverSucceeds() throws {

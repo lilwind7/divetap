@@ -4,6 +4,37 @@ import XCTest
 @testable import DiveTap
 
 final class RequestTests: XCTestCase {
+    func testAmbiguousStepsNeedGrounding() throws {
+        XCTAssertThrowsError(
+            try Request(["mode": "act", "task": "Try it", "check_app": "local.app", "check_text": "Ok"])
+        ) {
+            XCTAssertEqual(($0 as? Problem)?.code, "missing_context")
+        }
+        for task in ["再查一下刚才那笔。", "继续刚才的操作", "按照之前的要求", "Do that again!", "Check the same order."] {
+            XCTAssertThrowsError(try Request(["task": task, "browser_title": "Orders"])) {
+                XCTAssertEqual(($0 as? Problem)?.code, "missing_context")
+            }
+        }
+        XCTAssertNoThrow(try Request(["task": "再查一下刚才那笔。", "context": "只看西区 A-42 的状态。"]))
+        XCTAssertNoThrow(try Request(["task": "Click the button labeled Continue."]))
+        XCTAssertNoThrow(try Request(["task": "检查之前那笔订单 A-42 的状态。"]))
+        XCTAssertThrowsError(try Request(["task": "Inspect the previous tab."]))
+        XCTAssertNoThrow(try Request(["task": "Inspect the previous tab.", "browser_title": "Lab"]))
+    }
+
+    func testExpectationIsLocalAndPlainOnly() throws {
+        let options = ["--expect-answer", "hidden", "Read the test code"]
+        let preview = try CLI.invoke("preview", options)
+        let original = try CLI.invoke("preview", ["Read the test code"])
+        XCTAssertEqual(preview["prompt"] as? String, original["prompt"] as? String)
+        XCTAssertFalse(encode(preview).contains("hidden"))
+        XCTAssertThrowsError(try CLI.invoke("preview", ["--fields", "test"] + options))
+        XCTAssertThrowsError(try CLI.invoke("result", options))
+        for bad: Any in ["", " value", "A\nB", String(repeating: "🍎", count: 129), false] {
+            XCTAssertThrowsError(try Request(["task": "Read code", "expect_answer": bad]))
+        }
+    }
+
     func testFocusOptionsStayLocalAndOnlyTheWorkTargetChangesIdentity() throws {
         let automatic = try Request(["task": "Read"])
         let stay = try Request(CLI.arguments(["--stay", "Read"]))

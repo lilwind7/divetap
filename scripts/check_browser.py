@@ -21,7 +21,7 @@ HOST = "com.openai.codex"
 
 
 @contextmanager
-def pages():
+def pages(scenario=None):
     prefix = "/" + secrets.token_hex(10)
     titles = {"left": "Left", "target": "Review", "right": "Right", "other": "Other"}
     codes = {label: str(100000 + secrets.randbelow(900000)) for label in ("BUILD", "REVIEW")}
@@ -40,6 +40,8 @@ def pages():
             content = "<p>Local test page</p>"
             if name == "target":
                 content = "".join(f"<p>{label} &nbsp; <b>{value}</b></p>" for label, value in codes.items())
+                if scenario:
+                    content = scenario.html()
             doc = f"""<!doctype html><title>DiveTap {titles[name]}</title>
                 <style>body{{font:28px system-ui;margin:12%;background:#f3faf8;color:#143b38}}
                 b{{font:600 44px monospace}} h1{{font-size:32px}}</style>
@@ -50,6 +52,19 @@ def pages():
             self.send_header("Content-Length", str(len(doc)))
             self.end_headers()
             self.wfile.write(doc)
+
+        def do_POST(self):
+            if scenario and self.path in (prefix + "/0", prefix + "/1"):
+                index = int(self.path[-1])
+                scenario.clicks.append(index)
+                body = scenario.codes[index].encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self.send_error(404)
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Board) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -88,17 +103,17 @@ def chrome(base, home, seen):
 
 
 @contextmanager
-def codex(args):
+def codex(args, fixture=FIXTURE):
     with temporary_home() as home:
         env = dict(os.environ, CODEX_HOME=home)
         shutil.copytree(ROOT / "skills/divetap", Path(home) / "skills/divetap")
-        subprocess.run(["codex", "mcp", "add", "divetap", "--", str(FIXTURE), "mcp", *args],
+        subprocess.run(["codex", "mcp", "add", "divetap", "--", str(fixture), "mcp", *args],
                        env=env, check=True, stdout=subprocess.DEVNULL, timeout=15)
         proc = subprocess.Popen(["codex", "--no-daemon", "app-server", "--stdio"], cwd=ROOT,
                                 env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 text=True, start_new_session=True)
         try:
-            yield Client(proc).check(False, FIXTURE, home, None)
+            yield Client(proc).check(False, fixture, home, None)
         finally:
             proc.stdin.close()
             try:

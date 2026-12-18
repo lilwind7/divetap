@@ -44,6 +44,20 @@ final class MCPTests: XCTestCase {
         XCTAssertNil(server.respond(["jsonrpc": "2.0", "method": "notifications/initialized"]))
     }
 
+    func testVagueStepFailsAtTheToolBoundaryBeforeLaunch() throws {
+        connect()
+        let params: Object = [
+            "name": "divetap_run",
+            "arguments": ["task": "再查一下刚才那笔。", "launch": true, "focus_app": BrowserIntent.chrome],
+        ]
+        let message: Object = ["jsonrpc": "2.0", "id": "t", "method": "tools/call", "params": params]
+        let response = try XCTUnwrap(server.respond(message, cancelled: { true })?["result"] as? Object)
+        let body = try XCTUnwrap(response["structuredContent"] as? Object)
+        XCTAssertEqual(response["isError"] as? Bool, true)
+        XCTAssertEqual(body["code"] as? String, "missing_context")
+        XCTAssertNil(body["id"])
+    }
+
     func testMalformedLiveRequestsFailClosed() {
         connect()
         for args in [["live": 1], ["live": "true"], ["live": NSNull()], ["fake": true]] as [Object] {
@@ -69,6 +83,7 @@ final class MCPTests: XCTestCase {
                 XCTAssertEqual((props["reuse_browser"] as? Object)?["type"] as? String, "boolean")
                 XCTAssertEqual((props["browser_url"] as? Object)?["type"] as? String, "string")
                 XCTAssertEqual((props["browser_title"] as? Object)?["type"] as? String, "string")
+                XCTAssertEqual((props["expect_answer"] as? Object)?["type"] as? String, "string")
             } else {
                 XCTAssertNil(props["launch"])
                 XCTAssertNil(props["return_to_codex"])
@@ -76,6 +91,7 @@ final class MCPTests: XCTestCase {
                 XCTAssertNil(props["reuse_browser"])
                 XCTAssertNil(props["browser_url"])
                 XCTAssertNil(props["browser_title"])
+                XCTAssertNil(props["expect_answer"])
             }
         }
         XCTAssertThrowsError(try Tools.call("divetap_run", ["task": "Read", "launch": true], cancelled: { true })) {

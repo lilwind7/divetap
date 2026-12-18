@@ -16,6 +16,8 @@ Codex 已经知道你刚刚做了什么。它只把这一步需要的指令和�
 
 [一次真实 Codex 验收](docs/verification.md)中，派发后 **534 毫秒**拿到任务编号，接着等待 **6.552 秒**拿到正确的六位数。独立测试窗口确认只点了一次，行也选对了。上图是用示例数据制作的流程示意，这次测量不代表平均速度。
 
+**多轮操作由 Codex 交代最新目标。** 你可以说「刚才看的是东区，现在查西区同号订单」。Codex 应把西区和订单号写进这一步。若只收到「再查一下刚才那笔」这类缺少背景的短句，DiveTap 会在派发前提醒 Codex 补齐。已知预期值时，还能在本地比对返回值。[派活和验收](docs/usage.md#checking-a-follow-up)
+
 ## 安装
 
 需要 macOS 26 以上的 Mac、[已在 ChatGPT 中启用的 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac)、[Codex CLI](https://developers.openai.com/codex/cli/) 和 Xcode 26 或兼容的命令行工具。先手动发一次文字任务。Skydive 本身的菜单需要英文，使用时请关闭语音并清空草稿。

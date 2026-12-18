@@ -31,6 +31,7 @@ struct Ticket: Codable {
     let scopeHash: String?
     let promptHash: String
     let fields: [String]
+    let answerHash: String?
     let evidence: Evidence?
     let browser: BrowserOutcome?
     var row: Int64?
@@ -55,6 +56,7 @@ struct Ticket: Codable {
         inputHash = request.fingerprint
         scopeHash = request.scopeHash
         fields = request.fields
+        answerHash = request.answerHash
         self.evidence = evidence
         self.browser = browser
         promptHash = digest(request.prompt(marker: String(id.prefix(12)).uppercased(), browserOutcome: browser))
@@ -123,6 +125,16 @@ final class Ledger {
     deinit { close(lock) }
 
     func previous(_ request: Request, now: Double) throws -> Ticket? {
+        // A changed assertion must never turn a retry into a second action.
+        func compatible(_ ticket: Ticket) throws -> Ticket {
+            guard ticket.answerHash == request.answerHash else {
+                throw Problem(
+                    "check_conflict",
+                    "This step has a different answer check. Read the original receipt instead of repeating the action."
+                )
+            }
+            return ticket
+        }
         if let key = request.key {
             let token = digest(key)
             guard let found = tickets.last(where: { $0.keyHash == token }) else { return nil }
@@ -132,12 +144,12 @@ final class Ledger {
                     "This key already identifies different input. Inspect the original result or choose a new key for a separate step."
                 )
             }
-            return found
+            return try compatible(found)
         }
-        return tickets.last {
+        return try tickets.last {
             $0.keyHash == nil && $0.scopeHash == request.scopeHash && $0.inputHash == request.fingerprint
                 && now - $0.created < 90
-        }
+        }.map(compatible)
     }
 
     func ticket(_ id: String) throws -> Ticket {

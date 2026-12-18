@@ -25,6 +25,7 @@ enum CLI {
         --stay               Leave the work window in front when the task finishes
         --return-to-codex    Return to an open Codex window (automatic in Codex Desktop)
         --fields name,code   Require exactly these string fields
+        --expect-answer TEXT Compare a plain answer locally without sending the expected value
         --key identifier     Reuse one step for 24 hours (implicit deduplication 90s)
         --app BUNDLE_ID --expect 'label'   Check for a new static label after --act
         --wait N             Seconds to wait for a reply. 0 returns a receipt immediately
@@ -47,6 +48,7 @@ enum CLI {
         var remaining = tokens[...]
         let names = [
             "--context": "context", "--key": "key", "--app": "check_app", "--expect": "check_text",
+            "--expect-answer": "expect_answer",
             "--wait": "wait_seconds", "--act": "mode", "--fields": "fields", "--launch": "launch",
             "--stay": "return_to_codex", "--return-to-codex": "return_to_codex",
             "--focus-app": "focus_app", "--browser-url": "browser_url", "--browser-title": "browser_title",

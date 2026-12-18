@@ -48,6 +48,16 @@ For an optional end-to-end check, use `python3 scripts/check_codex.py --live-rou
 
 For reproducible comparisons use the [benchmark instructions](benchmark.md). Keep the same hardware, Skydive version, app state and task distribution. Separate cold and warm starts, include preflight failures and report correctness and duplicate actions. Do not make a speed claim from one result.
 
+## Compare multi-step handoffs
+
+Run `python3 -B scripts/check_context.py .build/release/divetap` against each CLI to compare English and Chinese follow-ups offline. This is a regression set used during development. It does not estimate performance on unfamiliar requests.
+
+Run `make .build/browser-fixture` and then `python3 -B scripts/check_handoffs.py build` to preview the steps. The cases are `build` (find the failed build and open its log), `orders` (change tenants while preserving the order ID) and `preview` (detect a mismatch with the reference revision).
+
+Adding `--live` authorizes **two real desktop tasks per case** and consumes Skydive allowance. Start in Codex Desktop, hide private material and keep the desktop available. To test v0.4.0, first save a trusted copy of that version's `.build/browser-fixture` and pass its path via `--baseline`. Alternate the order between cases. Keep timing and outcomes local.
+
+Each case runs through an ephemeral Codex app-server thread and MCP on an isolated Chrome profile. The script fixes the wording and validates the first reply before using it in the second request. This tests the bridge and Skydive. Evaluating how a model writes tasks from a conversation requires separate testing. The server checks clicks and returned digits independently of the optional answer comparison. The preview case expects a discrepancy. Durations cover the tool round trip and any pending wait, excluding client and browser setup.
+
 ## Check browser reuse
 
 Run `make browser-check` with Google Chrome in `/Applications`. The test uses an isolated temporary profile, two windows and four loopback pages. It exercises the Accessibility fallback, missing targets, changed selections and, when already authorized, Chrome background tab lookup by URL. The browser lookup is pinned to the test child. This check sends no Skydive tasks.

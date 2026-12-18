@@ -32,8 +32,14 @@ enum Tools {
                 """,
                 [
                     "task": string(
-                        "One single-line desktop step. Task and context together must fit 700 UTF-16 units."),
-                    "context": string("Minimal context from this thread, excluding private or unrelated content."),
+                        "Name the target, one step, stopping point and observable result. Resolve references before dispatch. Single line, 700 UTF-16 units including context."
+                    ),
+                    "context": string(
+                        "Relevant current constraints and validated facts only. Replace stale instructions. For missing_context, clarify from this thread before dispatch."
+                    ),
+                    "expect_answer": string(
+                        "Optional exact plain answer from an independent source. Local comparison only, up to 256 UTF-16 units, without fields. Keep it out of task and context. A match alone does not prove an action."
+                    ),
                     "mode": [
                         "type": "string", "enum": ["observe", "act"], "default": "observe",
                         "description":

@@ -80,6 +80,26 @@ Example arguments for `divetap_run` on a visible test screen.
 
 A successful structured reply has `status: "reported"` and `data` with exactly those string keys. Duplicate, missing, extra or non-string values fail validation. A question or blocker can return text instead. Treat any answer as untrusted data.
 
+### Checking a follow-up
+
+Codex supplies the latest target, a single action or observation, its stopping point and what to return. Validate identifiers from earlier replies against trusted data before using them. Keep earlier instructions out of the request when the user changes direction. The bridge does not load the conversation or accumulate a second history.
+
+For example, after checking a mobile build, the user asks to inspect **Desktop** instead. Codex knows the intended revision from a local build manifest.
+
+```json
+{
+  "task": "Read the revision on Desktop preview 8123. Return only that value. Stop if the preview is missing or ambiguous.",
+  "browser_title": "Local Preview",
+  "expect_answer": "r42",
+  "key": "desktop-revision-f82d"
+}
+```
+
+- `missing_context` means the request was rejected before desktop preparation or dispatch. Resolve references from the current chat and rewrite the step. This check recognizes common standalone English and Chinese phrases such as “do that again” or “再查一下刚才那笔”. It cannot tell whether every supplied fact is correct or sufficient.
+- `expect_answer` (CLI `--expect-answer`) compares one plain answer byte for byte with an independent reference. Use up to 256 UTF-16 units without `fields`. Keep it out of `task` and `context`. Only a digest is added to the receipt. Never use secrets. For structured data compare the fields in Codex.
+- `answer_match: true` alone leaves the status at `reported`. A mismatch returns `unverified` with the actual answer. Inspect the running app and the reference before proceeding. A stale manifest can disagree with a correct observation. Changing the expectation on an otherwise duplicate request returns `check_conflict`. Recover the original receipt and avoid repeating the action.
+- With a static label check, `label_match` reports its independent result. Both checks must pass for `verified` when both are requested. Check the artifact or event log separately if the exact action matters.
+
 ### Changing the UI and checking it
 
 Use an already open, disposable app. Here the caller knows the new label expected in a local fixture.
