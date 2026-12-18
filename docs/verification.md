@@ -2,7 +2,7 @@
 
 [Quick start](../README.md) · [Run a check](../CONTRIBUTING.md) · [简体中文](../README.zh-CN.md)
 
-## One live Codex run
+## One live Codex run with the original build
 
 On December 18, 2026 we exercised a native Swift build on Apple silicon with macOS 26.6.2, Codex CLI 0.162.1 and Skydive 26.1216.1002597. The composer was already open and empty.
 
@@ -23,7 +23,7 @@ The sum of the two instrumented calls was **7.086 seconds**. A separate CLI live
 
 Two earlier preflight attempts stopped before sending a task. One did not find the composer within three seconds after opening it. The other could not identify a test app launched from the shell because macOS supplied no launch date.
 
-We extended the bounded cold-open check and now use the kernel process start time for independent checks. The process fix passed an isolated AppKit test and the live Codex run above. The cold-open change still needs a fresh cold-start trial. Keeping an empty text composer ready is the best-tested path.
+We extended the bounded cold-open check and now use the kernel process start time for independent checks. The process fix passed an isolated AppKit test and the live Codex run above. That original run used an already open composer. The [paired benchmark](benchmark.md) covers both a closed composer and a stopped app.
 
 Later offline changes tightened duplicate scoping, cancellation, key-based recovery and reply binding. We recovered the live receipt through a fresh Codex process using the installed binary without submitting the task again.
 
@@ -40,4 +40,4 @@ python3 scripts/check_codex.py --live
 
 If the outcome is uncertain, inspect Skydive before another attempt. Click Stop or press Esc twice to interrupt it. The client prints status and timing without the random answer, receipt ID or profile path.
 
-For a fair comparison, keep the same hardware, Skydive version, app state and task distribution. Separate cold and warm starts, include preflight failures and report correctness, duplicate actions, median and p95 across multiple runs. Do not make a speed claim from one result.
+For reproducible comparisons use the [benchmark instructions](benchmark.md). Keep the same hardware, Skydive version, app state and task distribution. Separate cold and warm starts, include preflight failures and report correctness and duplicate actions. Do not make a speed claim from one result.

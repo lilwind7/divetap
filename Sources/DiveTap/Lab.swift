@@ -5,7 +5,8 @@ import AppKit
 /// of Skydive's text. Never capture the rest of the user's desktop.
 final class Lab: NSObject {
     private let rows = ["Unit tests", "Layout snapshots", "Accessibility"]
-    private let broken = Int.random(in: 0..<3)
+    private let broken: Int
+    private var backdrops: [NSWindow] = []
     private let code = String(Int.random(in: 100000...999999))
     private let window: NSWindow
     private let log = NSTextField(labelWithString: "")
@@ -18,7 +19,9 @@ final class Lab: NSObject {
     private static let red = NSColor(srgbRed: 0.76, green: 0.19, blue: 0.14, alpha: 1)
     private static let paper = NSColor(srgbRed: 0.97, green: 0.98, blue: 0.99, alpha: 1)
 
-    override init() {
+    init(row: Int = Int.random(in: 0..<3)) {
+        precondition((0..<3).contains(row))
+        broken = row
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.accessory)
         if !NSApp.isRunning { NSApp.finishLaunching() }
@@ -103,10 +106,21 @@ final class Lab: NSObject {
 
     /// An independent test target for the same run and result tools used in production.
     /// stdout is private to the test client. The challenge is never sent in the task.
-    func serve() {
+    func serve(coverDesktop: Bool = false) {
         standalone = true
+        if coverDesktop {
+            // Put a neutral canvas behind the paired test board. Other apps and
+            // system UI can still appear over these ordinary, non-key windows.
+            for screen in NSScreen.screens {
+                let cover = NSWindow(
+                    contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+                cover.backgroundColor = NSColor(srgbRed: 0.85, green: 0.89, blue: 0.92, alpha: 1)
+                cover.orderFrontRegardless()
+                backdrops.append(cover)
+            }
+        }
         show()
-        emit(["status": "ready", "expected_label": "Failure code     \(code)"])
+        emit(["status": "ready", "expected_label": "Failure code     \(code)", "row": broken + 1])
         while window.isVisible { autoreleasepool { pump(0.1) } }
     }
 

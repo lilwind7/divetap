@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SQLite3
 
@@ -13,6 +14,34 @@ protocol TaskSource {
     var identity: String { get }
     func latest() throws -> Int64
     func lookup(_ ticket: Ticket) throws -> NativeTask?
+    func waitForChange(_ seconds: Double)
+}
+
+extension TaskSource {
+    func waitForChange(_ seconds: Double) { pump(seconds) }
+}
+
+/// A write is just a wake-up hint. A lost event falls back to the ordinary
+/// bounded poll. Only the subsequent validated SQLite query can return data.
+private final class WALWakeup {
+    private let event: DispatchSourceFileSystemObject
+    private let signal = DispatchSemaphore(value: 0)
+
+    init?(_ path: String) {
+        let fd = open(path, O_EVTONLY | O_CLOEXEC | O_NOFOLLOW)
+        guard fd >= 0 else { return nil }
+        event = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: fd, eventMask: [.write, .extend, .delete, .rename], queue: .global())
+        event.setEventHandler { [signal] in signal.signal() }
+        event.setCancelHandler { close(fd) }
+        event.resume()
+    }
+
+    deinit { event.cancel() }
+
+    func wait(_ seconds: Double) {
+        _ = signal.wait(timeout: .now() + seconds)
+    }
 }
 
 /// Read the running app's existing WAL via SQLite. Never guess a profile by recency.
@@ -28,6 +57,8 @@ final class TaskStore: TaskSource {
         .appendingPathComponent("Library/Application Support/com.openai.sky.dive/Tasks")
     private let db: OpaquePointer
     private let root: URL
+    private let walPath: String
+    private lazy var changes = WALWakeup(walPath)
     let identity: String
 
     private static func locate(_ root: URL) throws -> (URL, String) {
@@ -55,6 +86,7 @@ final class TaskStore: TaskSource {
     init(root: URL = TaskStore.root) throws {
         self.root = root
         let (file, signature) = try Self.locate(root)
+        walPath = file.path + "-wal"
         identity = signature
         var handle: OpaquePointer?
         guard sqlite3_open_v2(file.path, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, nil) == SQLITE_OK,
@@ -74,6 +106,13 @@ final class TaskStore: TaskSource {
     }
 
     deinit { sqlite3_close(db) }
+
+    func waitForChange(_ seconds: Double) {
+        guard seconds > 0 else { return }
+        // The built-in live demo must keep its own AppKit window interactive.
+        guard NSApp == nil, let changes else { return pump(seconds) }
+        changes.wait(seconds)
+    }
 
     private func statement<T>(_ sql: String, _ work: (OpaquePointer) throws -> T) throws -> T {
         var ptr: OpaquePointer?

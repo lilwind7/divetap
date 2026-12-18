@@ -10,11 +10,16 @@ protocol Desktop {
 /// Only the signed Skydive process receives events. Never use the pasteboard,
 /// a global shortcut, a click by coordinates, or a character aimed at "frontmost".
 final class Skydive {
+    struct Access {
+        let accessibility = AXIsProcessTrusted()
+        let postEvents = CGPreflightPostEventAccess()
+    }
+
     private let app: NSRunningApplication
     private let root: AX
 
-    init(app: NSRunningApplication) throws {
-        guard AXIsProcessTrusted(), CGPreflightPostEventAccess() else { throw OfficialApp.permission }
+    init(app: NSRunningApplication, access: Access = Access()) throws {
+        guard access.accessibility, access.postEvents else { throw OfficialApp.permission }
         self.app = app
         root = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(root, 0.45)
@@ -35,19 +40,55 @@ final class Skydive {
         "focus_lost",
         "Could not verify the exact Skydive input and focus. No Return was sent. Inspect the composer.")
 
-    func inspect() throws -> String {
+    private func idleEditor() throws -> AX? {
         let menu = try Menu(root: root)
         try menu.ensureIdle()
         if menu.closed {
             guard launcher == nil else { throw Menu.incompatible }
-            return "closed"
+            return nil
         }
-        guard editor?.string("Value") == "" else { throw Self.draft }
-        return "empty"
+        guard let field = editor, field.string("Value") == "" else { throw Self.draft }
+        return field
+    }
+
+    func inspect() throws -> String { try idleEditor() == nil ? "closed" : "empty" }
+
+    // Only the caller that opened this new process can switch it to typing.
+    // Require a stable, idle session before a separate submit can begin.
+    func settleNewSession() throws {
+        var stable: Double?
+        var lastState: String?
+        var switched = false
+        guard
+            until(
+                10,
+                condition: {
+                    if !switched, let menu = try? Menu(root: root), menu.voice, !menu.busy {
+                        switched = menu.item("Stop Voice")?.press() == true
+                    }
+                    guard let state = try? inspect() else {
+                        stable = nil
+                        return false
+                    }
+                    // The host briefly reports "closed" during handover, then builds
+                    // the real text field. Do not toggle that provisional composer.
+                    if let stable, lastState == state {
+                        return clockNow() - stable >= (state == "closed" ? 3.5 : 0.35)
+                    }
+                    lastState = state
+                    stable = clockNow()
+                    return false
+                })
+        else {
+            throw Problem("launch_not_ready", "Open Skydive in typing mode and finish setup before continuing.")
+        }
     }
 
     private func prepare() throws -> AX {
-        if try inspect() == "closed" {
+        let field: AX
+        if let ready = try idleEditor() {
+            field = ready
+        } else {
             guard try Menu(root: root).item("Show Composer")?.press() == true else { throw Menu.incompatible }
             // Only switch off voice if our own Show Composer just opened it.
             let began = clockNow()
@@ -58,7 +99,7 @@ final class Skydive {
                     7,
                     condition: {
                         guard let menu = try? Menu(root: root) else { return false }
-                        if menu.voice && !switched {
+                        if menu.voice && !menu.busy && !switched {
                             switched = menu.item("Stop Voice")?.press() == true
                         }
                         if !menu.voice, !menu.closed, !menu.busy, editor != nil { return true }
@@ -72,9 +113,9 @@ final class Skydive {
             else {
                 throw Problem("composer", "Open the Skydive text composer and turn off voice before trying again.")
             }
+            guard let opened = try idleEditor() else { throw Self.draft }
+            field = opened
         }
-        _ = try inspect()
-        guard let field = editor, field.string("Value") == "" else { throw Self.draft }
         if !focused(field) {
             _ = field.write("Focused", kCFBooleanTrue)
             if !until(0.15, condition: { self.focused(field) }) {
@@ -87,10 +128,22 @@ final class Skydive {
     }
 
     private func focused(_ field: AX) -> Bool {
-        guard !app.isTerminated, field.flag("Focused"), let current = editor, CFEqual(field, current),
-            let window = launcher, let focusedWindow = root.element("FocusedWindow")
+        guard !app.isTerminated, field.flag("Focused"), let window = launcher,
+            let focusedWindow = root.element("FocusedWindow"), CFEqual(window, focusedWindow)
         else { return false }
-        return CFEqual(window, focusedWindow)
+        if let current = root.element("FocusedUIElement"), CFEqual(current, field),
+            let owner = field.element("Window"), CFEqual(owner, window),
+            field.string("Role") == "AXTextArea", field.string("Description") == "Instructions"
+        {
+            return true
+        }
+        // Some app versions report a wrapper as the focused element.
+        guard
+            let current = window.find({
+                $0.string("Role") == "AXTextArea" && $0.string("Description") == "Instructions"
+            })
+        else { return false }
+        return CFEqual(field, current)
     }
 
     private func events(_ code: CGKeyCode, _ text: String? = nil) throws -> [CGEvent] {
@@ -113,8 +166,9 @@ final class Skydive {
     private func compose(_ text: String, into field: AX) throws {
         // The editor needs a real text event to enter typing mode. Confirm only
         // a harmless prefix was received before sending any of the user's brief.
-        let head = String(text.prefix(5))
-        let tail = String(text.dropFirst(5))
+        let head = "Task: "
+        guard text.hasPrefix(head) else { throw Self.focus }
+        let tail = String(text.dropFirst(head.count))
         guard focused(field), field.string("Value") == "" else { throw Self.focus }
         post(try events(0, head))
         guard until(0.75, condition: { field.string("Value") == head }), focused(field)
@@ -145,18 +199,57 @@ final class Skydive {
         }
     }
 
+    // Only poll after preparing our own draft. Pre-existing work still fails
+    // immediately. A different native row will independently veto commit.
+    static func confirmIdle(
+        inspect: () throws -> Void, unchanged: () -> Bool,
+        now: () -> Double = clockNow, pause: (Double) -> Void = pump
+    ) throws {
+        let deadline = now() + 4
+        while true {
+            do {
+                try inspect()
+                return
+            } catch let error as Problem where error.code == "busy" && now() < deadline {
+                guard unchanged() else { throw focus }
+                pause(0.06)
+            }
+        }
+    }
+
+    // Before Return only. Never edit a partial match, another field or a draft
+    // that changed after selection. The full prompt includes a random nonce.
+    private func discardUnsent(_ text: String, field: AX) {
+        var range = CFRange(location: 0, length: text.utf16.count)
+        guard (try? OfficialApp.verify(app)) != nil,
+            (try? Menu(root: root).ensureIdle()) != nil, focused(field),
+            field.string("Value")?.utf8.elementsEqual(text.utf8) == true,
+            let selection = AXValueCreate(.cfRange, &range), field.write("SelectedTextRange", selection),
+            field.string("SelectedText")?.utf8.elementsEqual(text.utf8) == true,
+            field.string("Value")?.utf8.elementsEqual(text.utf8) == true, field.flag("Focused")
+        else { return }
+        _ = field.write("SelectedText", "" as CFString)
+    }
+
     func send(_ text: String, commit: () throws -> Void) throws {
         let previous = NSWorkspace.shared.frontmostApplication
         let field = try prepare()
         try OfficialApp.verify(app)
         try compose(text, into: field)
+        var sent = false
+        defer { if !sent { discardUnsent(text, field: field) } }
         let enter = try events(36)
         try OfficialApp.verify(app)
-        try Menu(root: root).ensureIdle()
+        try Self.confirmIdle(
+            inspect: { try Menu(root: root).ensureIdle() },
+            unchanged: {
+                focused(field) && field.string("Value")?.utf8.elementsEqual(text.utf8) == true
+            })
         guard focused(field), field.string("Value")?.utf8.elementsEqual(text.utf8) == true else { throw Self.focus }
         try commit()
         guard focused(field), field.string("Value")?.utf8.elementsEqual(text.utf8) == true else { throw Self.focus }
         post(enter)
+        sent = true
         if let previous, previous != app, !previous.isTerminated, app.isActive {
             _ = previous.activate(options: [])
         }
@@ -165,15 +258,16 @@ final class Skydive {
 
 struct MacDesktop: Desktop {
     func submit(_ text: String, commit: () throws -> Void) throws {
-        pump(0.02)
+        _ = RunLoop.current.run(mode: .default, before: Date())
         try Skydive(app: OfficialApp.running()).send(text, commit: commit)
     }
 
     static func doctor() -> Object {
-        pump(0.02)
+        _ = RunLoop.current.run(mode: .default, before: Date())
+        let access = Skydive.Access()
         var info: Object = [
-            "status": "doctor", "version": version, "accessibility": AXIsProcessTrusted(),
-            "post_events": CGPreflightPostEventAccess(), "signed": false, "ready": false, "store": false,
+            "status": "doctor", "version": version, "accessibility": access.accessibility,
+            "post_events": access.postEvents, "signed": false, "ready": false, "store": false,
         ]
         var problems: [Object] = []
         do {
@@ -182,7 +276,7 @@ struct MacDesktop: Desktop {
             info["skydive_version"] =
                 app.bundleURL.flatMap { Bundle(url: $0) }?.object(
                     forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
-            info["composer"] = try Skydive(app: app).inspect()
+            info["composer"] = try Skydive(app: app, access: access).inspect()
         } catch let issue as Problem { problems.append(issue.output) } catch {
             problems.append(Menu.incompatible.output)
         }

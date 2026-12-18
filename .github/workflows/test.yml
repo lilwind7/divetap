@@ -23,3 +23,4 @@ jobs:
           .build/release/divetap preview --fields check,code 'Read the failed check and error code.'
           bash -n scripts/setup.sh
           bash -n scripts/check_install.sh
+          python3 scripts/test_benchmark.py

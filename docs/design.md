@@ -24,15 +24,16 @@ See [MIT notices](../THIRD_PARTY_NOTICES.md). Skydive, ChatGPT and Codex are sep
 
 1. Codex supplies a short `task`, optional `context` and optional return fields to the local stdio server. The CLI uses the same Swift runner.
 2. A private advisory lock serializes DiveTap calls on this Mac. An explicit key can find an existing ticket. The default duplicate check is shorter and limited to the same local client scope.
-3. The bridge verifies one supported local store. With an independent label check, it captures the running target’s bundle, PID and kernel start timestamp. The expected static label must be absent.
+3. Only a new request with `launch: true` can open a stopped Skydive. DiveTap verifies the running ChatGPT host and checks for a unique enabled button in its sidebar. It sends no text to that host. The bridge verifies one supported local store. With an independent label check, it captures the running target’s bundle, PID and kernel start timestamp. The expected static label must be absent.
 4. The adapter checks the live Skydive process against its signed bundle identifier and Apple developer team, then inspects the Session menu. A draft, active voice session or busy UI stops submission. It uses a short typing probe and targeted text entry, then compares the entire editor value and focus.
 5. The bridge saves a ticket before posting Return to that PID. The prompt carries a fresh marker. The ticket contains a digest of the exact prompt. A failure near Return is ambiguous, so the code never sends a second Return to obtain a reply.
-6. Each poll opens a short read transaction. Only a newer typed task with the right marker, exact request digest and consistent submission can match. Ambiguity, a changed profile or a different database fails the check. The title must be complete, marked and in the requested format.
+6. A write notification on SQLite’s write-ahead log can wake the reader early. A bounded poll covers missed events. Each check opens a short read transaction. Only a newer typed task with the right marker, exact request digest and consistent submission can match. Ambiguity, a changed profile or a different database fails the check. The title must be complete, marked and in the requested format.
 7. A matching reply can report a value, ask a question or explain a blocker. The optional static-label check runs independently on the same target process. The first recorded check outcome is retained even if the window changes later.
 
 ## Trade-offs
 
-- The bridge requires an existing, supported Skydive session. It does not sign in, launch voice deliberately, read tokens, call a private network API or bundle Skydive.
+- The bridge requires a configured Skydive account. Optional launch relies on the existing signed ChatGPT app, a visible sidebar and a recognized English or Simplified Chinese button. It does not sign in, start voice deliberately, read tokens, call a private network API or bundle Skydive.
+- Before typing, a busy app is left alone. If a busy indicator appears while preparing DiveTap's own draft, the bridge waits briefly only while the exact draft and focus are intact. A change to the native task floor still blocks submission. Cleanup before Return requires the full unchanged text, an idle signed app and an exact selection.
 - A fast title reply trades compatibility for fewer UI steps. The app may change the store, title behavior or English labels. An unsupported version stops the handoff.
 - A lock covers DiveTap calls. A human or a different automation tool can still move the mouse, edit a draft or change the visible UI.
 - A newly visible matching label is narrow evidence. Another actor can make it appear. For consequential results, verify the underlying artifact, test or log in Codex.

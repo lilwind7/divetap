@@ -76,6 +76,19 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertThrowsError(try store.lookup(ticket))
     }
 
+    func testWakeupIsOnlyAHintAndNeverAReceipt() throws {
+        let store = try TaskStore(root: dir)
+        let request = try Request(["task": "Read the local test label"])
+        let ticket = try Ticket(request, source: store, evidence: nil, time: 0)
+        store.waitForChange(0.001)
+        try add("unrelated", title: "OK extra \(ticket.marker)")
+        store.waitForChange(0.12)
+        XCTAssertNil(try store.lookup(ticket))
+        try add(request.prompt(marker: ticket.marker), title: "OK label \(ticket.marker)")
+        store.waitForChange(0.12)
+        XCTAssertEqual(try store.lookup(ticket)?.title, "OK label \(ticket.marker)")
+    }
+
     func testAmbiguousProfileStopsExistingConnection() throws {
         let store = try TaskStore(root: dir)
         try FileManager.default.createDirectory(

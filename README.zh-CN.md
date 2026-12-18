@@ -14,7 +14,9 @@ Codex 已经知道你刚刚做了什么。它只把这一步需要的指令和�
 
 ## 安装
 
-需要 macOS 26 以上的 Mac、[已在 ChatGPT 中启用的 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac)、[Codex CLI](https://developers.openai.com/codex/cli/) 和 Xcode 26 或兼容的命令行工具。先手动发一次文字任务，保持 Skydive 运行，关闭语音并清空草稿。当前只适配英文界面。
+需要 macOS 26 以上的 Mac、[已在 ChatGPT 中启用的 Skydive](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac)、[Codex CLI](https://developers.openai.com/codex/cli/) 和 Xcode 26 或兼容的命令行工具。先手动发一次文字任务。Skydive 本身的菜单需要英文，使用时请关闭语音并清空草稿。
+
+**如果 Skydive 已退出**，可以告诉 Codex「这一步允许你打开 Skydive」。工具参数 `launch: true` 或命令行的 `divetap run --launch` 会使用已运行的 ChatGPT 中可见的中文或英文侧栏。启动会切换前台，也可能短暂开启语音。默认只连接运行中的 Skydive。
 
 **直接把这段话粘进 Codex**，也可以用下面的命令手动安装。
 

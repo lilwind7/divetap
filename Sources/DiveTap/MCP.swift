@@ -45,6 +45,11 @@ enum Tools {
                     ],
                     "key": string(
                         "Stable step name for a retry within 24h. Otherwise identical input is reused for 90s."),
+                    "launch": [
+                        "type": "boolean", "default": false,
+                        "description":
+                            "Allow opening a stopped Skydive from the running ChatGPT sidebar. May briefly enable voice.",
+                    ],
                     "check_app": string(
                         "For act with check_text, a running app's macOS bundle ID. Does not constrain screen access."
                     ),
@@ -74,7 +79,7 @@ enum Tools {
         case "divetap_run":
             let request = try Request(args)
             guard !cancelled() else { throw Problem("cancelled", "Client cancelled before dispatch.") }
-            return try Runner.live(interrupted: cancelled).run(request)
+            return try Runner.live(for: request, interrupted: cancelled).run(request)
         case "divetap_result":
             return try Runner.live(interrupted: cancelled).result(args: args, defaultWait: 10)
         case "divetap_demo":

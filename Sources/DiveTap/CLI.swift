@@ -7,7 +7,7 @@ enum CLI {
         divetap doctor                              Check readiness without sending
         divetap demo                                Offline recovery test
         divetap demo --live                         Use your screen and Skydive allowance
-        divetap lab                                 Open the standalone test board only
+        divetap lab [--row 1|2|3]                  Open the local board, optionally pin a test row
         divetap preview [options] 'task'            Inspect what would be sent
         divetap run [options] 'task'                Submit one bounded step
         divetap result ID [--wait 0..45]           Reconnect without resubmitting
@@ -16,6 +16,7 @@ enum CLI {
 
         --context 'facts'    Include only relevant context from this conversation
         --act                Allow UI interaction. Default asks for observation only
+        --launch             If stopped, open Skydive from the running ChatGPT sidebar
         --fields name,code   Require exactly these string fields
         --key identifier     Reuse one step for 24 hours (implicit deduplication 90s)
         --app BUNDLE_ID --expect 'label'   Check for a new static label after --act
@@ -39,7 +40,7 @@ enum CLI {
         var remaining = tokens[...]
         let names = [
             "--context": "context", "--key": "key", "--app": "check_app", "--expect": "check_text",
-            "--wait": "wait_seconds", "--act": "mode", "--fields": "fields",
+            "--wait": "wait_seconds", "--act": "mode", "--fields": "fields", "--launch": "launch",
         ]
         while let word = remaining.popFirst() {
             if options && word == "--" {
@@ -49,6 +50,10 @@ enum CLI {
             if options && word.hasPrefix("--") {
                 guard let key = names[word], args[key] == nil else {
                     throw Problem.invalid("Unknown or repeated option.")
+                }
+                if key == "launch" {
+                    args[key] = true
+                    continue
                 }
                 if key == "mode" {
                     args[key] = "act"
@@ -85,7 +90,7 @@ enum CLI {
             if command == "preview" {
                 return ["status": "preview", "sent": false, "prompt": request.prompt(marker: "EXAMPLE12345")]
             }
-            return try Runner.live().run(request)
+            return try Runner.live(for: request).run(request)
         case "result":
             var args = try arguments(tokens)
             try args.allow(["task", "key", "wait_seconds"])

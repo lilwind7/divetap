@@ -65,6 +65,7 @@ final class RunnerTests: XCTestCase {
         let request = try Request(args)
         let sent = try runner.run(request)
         XCTAssertEqual(sent["status"] as? String, "pending")
+        XCTAssertNotNil(sent["dispatch_ms"] as? Int)
         let id = try XCTUnwrap(sent["id"] as? String)
         XCTAssertThrowsError(try Ledger(root: dir))
         runner = nil
@@ -72,9 +73,20 @@ final class RunnerTests: XCTestCase {
         runner = Runner(ledger: try Ledger(root: dir), source: fake, desktop: fake)
         let result = try runner.result(id: id, wait: 0)
         XCTAssertEqual(result["status"] as? String, "reported")
+        XCTAssertNil(result["dispatch_ms"])
         XCTAssertEqual(result["answer"] as? String, "a sample")
         XCTAssertEqual(result["verified"] as? Bool, false)
         XCTAssertEqual(try runner.run(request)["reused"] as? Bool, true)
+        XCTAssertEqual(fake.count, 1)
+    }
+
+    func testLaunchOptionDoesNotResendAStoredStep() throws {
+        let task = try Request(["task": "Inspect", "key": "retry", "wait_seconds": 0])
+        let sent = try runner.run(task)
+        fake.mode = "done"
+        let retried = try runner.run(Request(["task": "Inspect", "key": "retry", "launch": true]))
+        XCTAssertEqual(retried["reused"] as? Bool, true)
+        XCTAssertEqual(sent["id"] as? String, retried["id"] as? String)
         XCTAssertEqual(fake.count, 1)
     }
 
@@ -109,6 +121,30 @@ final class RunnerTests: XCTestCase {
     func testCancellationBeforeSend() throws {
         runner.interrupted = { true }
         XCTAssertThrowsError(try runner.run(Request(args)))
+        XCTAssertEqual(fake.count, 0)
+    }
+
+    func testTransientBusyOnlyWaitsOnTheSameDraft() throws {
+        var t = 0.0
+        let busy = Problem("busy", "fixture")
+        try Skydive.confirmIdle(
+            inspect: { if t < 1.3 { throw busy } }, unchanged: { true },
+            now: { t }, pause: { t += $0 })
+        XCTAssertGreaterThanOrEqual(t, 1.3)
+        XCTAssertThrowsError(
+            try Skydive.confirmIdle(
+                inspect: { throw busy }, unchanged: { false }, pause: { _ in XCTFail("Changed draft") })
+        ) { XCTAssertEqual(($0 as? Problem)?.code, "focus_lost") }
+        XCTAssertThrowsError(
+            try Skydive.confirmIdle(
+                inspect: { throw Problem("voice_active", "fixture") }, unchanged: { true },
+                pause: { _ in XCTFail("Voice must stop the handoff immediately") }))
+        t = 0
+        XCTAssertThrowsError(
+            try Skydive.confirmIdle(
+                inspect: { throw busy }, unchanged: { true }, now: { t }, pause: { t += $0 })
+        ) { XCTAssertEqual($0 as? Problem, busy) }
+        XCTAssertLessThan(t, 4.1)
         XCTAssertEqual(fake.count, 0)
     }
 

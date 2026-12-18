@@ -8,8 +8,16 @@ struct Runner {
     var interrupted: () -> Bool = { false }
     var now: () -> Double = { Date().timeIntervalSince1970 }
 
-    static func live(interrupted: @escaping () -> Bool = { false }) throws -> Runner {
-        Runner(ledger: try Ledger(), source: try TaskStore(), desktop: MacDesktop(), interrupted: interrupted)
+    static func live(for request: Request? = nil, interrupted: @escaping () -> Bool = { false }) throws -> Runner {
+        let ledger = try Ledger()
+        // A stopped app can have no open WAL. Launch before opening its store,
+        // but only for a new, authorized action while holding the desktop lock.
+        if let request, request.launch,
+            try ledger.previous(request, now: Date().timeIntervalSince1970) == nil
+        {
+            try HostLauncher.openIfNeeded(cancelled: interrupted)
+        }
+        return Runner(ledger: ledger, source: try TaskStore(), desktop: MacDesktop(), interrupted: interrupted)
     }
 
     func run(_ request: Request) throws -> Object {
@@ -36,7 +44,10 @@ struct Runner {
             guard committed else { throw error }
             return uncertain(ticket, code: "dispatch_interrupted", start: start)
         }
-        return collect(ticket, wait: request.wait, start: start)
+        let dispatch = Int((clockNow() - start) * 1000)
+        var result = collect(ticket, wait: request.wait, start: start)
+        result["dispatch_ms"] = dispatch
+        return result
     }
 
     func result(id: String, wait: Int) throws -> Object {
@@ -141,7 +152,7 @@ struct Runner {
                     return uncertain(ticket, code: "no_matching_record", start: start)
                 }
                 if clockNow() >= deadline { break }
-                pump(min(0.12, deadline - clockNow()))
+                source.waitForChange(min(0.12, deadline - clockNow()))
             } while true
             return output(
                 ticket, "pending", start: start,

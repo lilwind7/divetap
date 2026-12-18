@@ -17,6 +17,7 @@ The default suite skips one native window test. It uses temporary stores and sim
 - `make window-check` opens a disposable local AppKit board and uses Accessibility on that child process only. No Skydive call.
 - `make codex-check` uses Python 3 and Codex CLI to exercise the real MCP client with an ephemeral thread, the read-only doctor and a synthetic task.
 - [Live validation](docs/verification.md) is separate and optional. It uses your screen and allowance. Never put live desktop tasks in CI.
+- [Benchmarking](docs/benchmark.md) covers offline receipt latency, read-only startup and optional paired desktop tasks. Keep measurements in `local-results/`. Run `python3 scripts/test_benchmark.py` to check scheduling and scoring without a desktop.
 
 Include a regression test for any behavioral fix. Preserve the rule that reconnecting or cancelling cannot send another Return. A new macOS adapter must validate app identity and existing drafts, and fail closed on unsupported layouts. Check the English and Chinese quick starts after changing user-visible behavior.
 

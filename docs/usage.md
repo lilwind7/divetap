@@ -19,6 +19,12 @@ The skill puts relevant facts in `context`. A short task is easier to verify. Do
 | `divetap_result` | Read a ticket by `id` or `key`. Can wait up to 45 seconds. Never submits a task. |
 | `divetap_demo` | Simulate recovery offline. Only `{"live":true}` requests the isolated Lab exercise on the real desktop. |
 
+### Opening a stopped Skydive
+
+For an authorized desktop step, set `"launch": true` on `divetap_run`, or add `--launch` to `divetap run`. Leave ChatGPT running with the sidebar visible. DiveTap looks for the signed host's **Open Skydive** or **打开 Skydive** control. It can bring ChatGPT forward and briefly start voice. Skydive's own Session menu must be in English. Complete account setup manually first.
+
+The default is false. A running instance is used as is. `doctor`, `preview`, `result` and duplicate requests never trigger launch. A missing or changed sidebar fails closed. If you see `launch_unavailable` or `launch_not_ready`, check the app manually. A partial draft can remain after interruption. Verify it yourself before typing.
+
 ### Reading structured data
 
 Example arguments for `divetap_run` on a visible test screen.
@@ -82,7 +88,7 @@ A zero-second wait returns after dispatch and an initial lookup. If the request 
 | `error` | Check the error code and setup. A receipt lookup error gives no assurance about an earlier action. |
 | `simulated` | Local fixture only. It proves no desktop outcome. |
 
-`receipt: "matched"` identifies the native task. `awaiting_record` means it has not been observed yet. `elapsed_ms` measures one tool invocation, excluding the client's own overhead. `reused: true` means a prior ticket was selected.
+`receipt: "matched"` identifies the native task. `awaiting_record` means it has not been observed yet. `elapsed_ms` measures the runner's work, excluding client setup, opening Skydive and opening the local store. A new submission also reports `dispatch_ms`, the time within that runner through posting Return. `reused: true` means a prior ticket was selected. Use an external clock to measure startup and the full round trip.
 
 ## Command line
 

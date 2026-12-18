@@ -54,6 +54,25 @@ final class MCPTests: XCTestCase {
         XCTAssertEqual((failure?["result"] as? Object)?["isError"] as? Bool, true)
     }
 
+    func testLaunchIsOptionalAndOnlyExposedOnRun() throws {
+        connect()
+        let catalog = try XCTUnwrap((rpc("tools/list")?["result"] as? Object)?["tools"] as? [Object])
+        for tool in catalog {
+            let schema = try XCTUnwrap(tool["inputSchema"] as? Object)
+            let props = try XCTUnwrap(schema["properties"] as? Object)
+            if tool["name"] as? String == "divetap_run" {
+                let flag = try XCTUnwrap(props["launch"] as? Object)
+                XCTAssertEqual(flag["default"] as? Bool, false)
+                XCTAssertEqual(flag["type"] as? String, "boolean")
+            } else {
+                XCTAssertNil(props["launch"])
+            }
+        }
+        XCTAssertThrowsError(try Tools.call("divetap_run", ["task": "Read", "launch": true], cancelled: { true })) {
+            XCTAssertEqual(($0 as? Problem)?.code, "cancelled")
+        }
+    }
+
     func testCancellationAppliesToRequestedFrameOnly() throws {
         let inbox = Inbox()
         inbox.enqueue(["jsonrpc": "2.0", "id": 1, "method": "ping"])

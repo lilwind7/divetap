@@ -14,7 +14,9 @@ In [one live Codex test](docs/verification.md), the first call returned a ticket
 
 ## Quick start
 
-Use a Mac running **macOS 26+**, [Skydive set up in ChatGPT](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), the [Codex CLI](https://developers.openai.com/codex/cli/) and Xcode 26 or compatible Command Line Tools. Keep Skydive running with its English UI, voice off and no draft. Try a typed request manually first.
+Use a Mac running **macOS 26+**, [Skydive set up in ChatGPT](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), the [Codex CLI](https://developers.openai.com/codex/cli/) and Xcode 26 or compatible Command Line Tools. Try a typed request manually first. Keep Skydive in English with voice off and no draft.
+
+**If Skydive is closed**, tell Codex it can open it for this step. The optional `launch: true` (`divetap run --launch`) uses the visible English or Simplified Chinese sidebar in the running ChatGPT app. It can briefly switch focus and start voice. The default requires Skydive to be running.
 
 **Paste this into Codex**, or install from source below.
 

@@ -7,6 +7,8 @@ case "help", "--help", "-h": print(CLI.usage)
 case "--version", "-V": print(version)
 case "mcp" where args.count == 1: MCPServer().serve()
 case "lab" where args.count == 1: Lab().serve()
+case "lab" where args.count == 3 && args[1] == "--row" && ["1", "2", "3"].contains(args[2]):
+    Lab(row: Int(args[2])! - 1).serve(coverDesktop: true)
 default:
     do {
         let result = try CLI.invoke(command, Array(args.dropFirst()))
