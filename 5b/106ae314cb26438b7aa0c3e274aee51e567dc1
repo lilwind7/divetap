@@ -1,0 +1,57 @@
+.github/workflows/test.yml
+  s_d1e844fb336ba6::t_3f6bf02c78fcff 27
+Tests/DiveTapTests/MCPTests.swift
+  s_d1e844fb336ba6::t_43d785b07f7a20 47-60,86,94
+skills/divetap/SKILL.md
+  s_d1e844fb336ba6::t_bba828c50f156e 11,14,16,20,23
+docs/usage.md
+  s_d1e844fb336ba6::t_6e4d196724a382 83-102
+Sources/DiveTap/Handoff.swift
+  s_d1e844fb336ba6::t_daa23f38fd9fd9 1-24,28-37,41-42,46-48
+README.zh-CN.md
+  s_d1e844fb336ba6::t_e47b11c3567bae 19-20
+Tests/DiveTapTests/RunnerTests.swift
+  s_d1e844fb336ba6::t_30b0e3da0ee2d3 232-283
+README.md
+  s_d1e844fb336ba6::t_d06b88311389a6 19-20
+docs/verification.md
+  s_d1e844fb336ba6::t_9fe438ddaf2acc 51-60
+Sources/DiveTap/Ledger.swift
+  s_d1e844fb336ba6::t_20e1bd0d6ea63c 34,59,128-137,147,149,152
+Sources/DiveTap/Runner.swift
+  s_d1e844fb336ba6::t_916241de34cfdb 213-223
+Tests/DiveTapTests/RequestTests.swift
+  s_d1e844fb336ba6::t_864f36906cc544 7,11-37
+Sources/DiveTap/Support.swift
+  s_d1e844fb336ba6::t_eeca1f0827f536 6
+Sources/DiveTap/Request.swift
+  s_d1e844fb336ba6::t_c676b7596e0e42 7,19,64,78-80,83-87,121-127,129-130,155
+Makefile
+  s_d1e844fb336ba6::t_34bf97e1b7ea47 12
+Sources/DiveTap/MCP.swift
+  s_d1e844fb336ba6::t_305b83ab30c837 40
+scripts/check_handoffs.py
+  s_d1e844fb336ba6::t_cfa3c2d29e9728 1-124
+scripts/check_browser.py
+  s_d1e844fb336ba6::t_e500be37bb5bef 24,43-44,56-68,106,110,116
+Sources/DiveTap/CLI.swift
+  s_d1e844fb336ba6::t_c589670764bcbc 28,51
+scripts/check_context.py
+  s_d1e844fb336ba6::t_3dba6e53b82b64 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8-2612172125.163",
+  "base_commit_sha": "5b106ae314cb26438b7aa0c3e274aee51e567dc1",
+  "prompts": {},
+  "sessions": {
+    "s_d1e844fb336ba6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28808-c0eb-71a1-b352-0e456f7dc1f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "congjun <congjun@didiglobal.com>"
+    }
+  }
+}
