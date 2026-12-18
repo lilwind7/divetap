@@ -121,7 +121,7 @@ extension CodexWindow {
     }
 }
 
-private func bringForward(_ app: NSRunningApplication, root: AX, window: AX) -> Bool {
+func bringForward(_ app: NSRunningApplication, root: AX, window: AX) -> Bool {
     func inFront() -> Bool {
         root.flag("Frontmost") && root.element("FocusedWindow").map { CFEqual($0, window) } == true
     }

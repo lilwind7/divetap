@@ -18,6 +18,10 @@ enum CLI {
         --act                Allow UI interaction. Default asks for observation only
         --launch             If stopped, open Skydive from the running ChatGPT sidebar
         --focus-app ID       Bring the running work app forward by bundle ID before sending
+        --browser-url URL    Require an existing tab at this exact HTTP(S) address
+        --browser-title TEXT Require an existing tab with this exact title instead
+        --reuse-browser      Check the named or default browser for an existing window
+        --no-browser-reuse   Skip browser selection for an explicitly separate window or tab
         --stay               Leave the work window in front when the task finishes
         --return-to-codex    Return to an open Codex window (automatic in Codex Desktop)
         --fields name,code   Require exactly these string fields
@@ -45,7 +49,8 @@ enum CLI {
             "--context": "context", "--key": "key", "--app": "check_app", "--expect": "check_text",
             "--wait": "wait_seconds", "--act": "mode", "--fields": "fields", "--launch": "launch",
             "--stay": "return_to_codex", "--return-to-codex": "return_to_codex",
-            "--focus-app": "focus_app",
+            "--focus-app": "focus_app", "--browser-url": "browser_url", "--browser-title": "browser_title",
+            "--reuse-browser": "reuse_browser", "--no-browser-reuse": "reuse_browser",
         ]
         while let word = remaining.popFirst() {
             if options && word == "--" {
@@ -56,8 +61,8 @@ enum CLI {
                 guard let key = names[word], args[key] == nil else {
                     throw Problem.invalid("Unknown or repeated option.")
                 }
-                if key == "launch" || key == "return_to_codex" {
-                    args[key] = word != "--stay"
+                if key == "launch" || key == "return_to_codex" || key == "reuse_browser" {
+                    args[key] = word != "--stay" && word != "--no-browser-reuse"
                     continue
                 }
                 if key == "mode" {

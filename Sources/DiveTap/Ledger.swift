@@ -32,6 +32,7 @@ struct Ticket: Codable {
     let promptHash: String
     let fields: [String]
     let evidence: Evidence?
+    let browser: BrowserOutcome?
     var row: Int64?
     var submission: String?
     var proof: Bool?
@@ -43,7 +44,9 @@ struct Ticket: Codable {
     var focusOutcome: String?
     var marker: String { String(id.prefix(12)).uppercased() }
 
-    init(_ request: Request, source: TaskSource, evidence: Evidence?, time: Double) throws {
+    init(_ request: Request, source: TaskSource, evidence: Evidence?, time: Double, browser: BrowserOutcome? = nil)
+        throws
+    {
         id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
         created = time
         store = source.identity
@@ -53,7 +56,8 @@ struct Ticket: Codable {
         scopeHash = request.scopeHash
         fields = request.fields
         self.evidence = evidence
-        promptHash = digest(request.prompt(marker: String(id.prefix(12)).uppercased()))
+        self.browser = browser
+        promptHash = digest(request.prompt(marker: String(id.prefix(12)).uppercased(), browserOutcome: browser))
     }
 
     mutating func bind(_ task: NativeTask) throws {

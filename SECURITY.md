@@ -14,6 +14,10 @@ DiveTap is intended for a single trusted user on an unlocked Mac. Review code be
 
 ## Data on your Mac
 
+For browser tasks, [the picker](Sources/DiveTap/Browser.swift) can bring a window forward and change the selected tab, including before an observation. If Automation is already available, [the Chrome adapter](Sources/DiveTap/ChromeTabs.swift) queries the running process by PID. It checks window mode before comparing tab URLs or titles. Its only write operations select a tab or move a window to the front. The Accessibility fallback checks exposed window addresses or native tab labels. It cannot reliably distinguish every private browsing mode. Keep private windows out of the session.
+
+The comparison happens locally. The browser inventory and selector text are excluded from the prompt and receipts. The ticket retains an input digest and a selection outcome. Any URL or title you include in `task` or `context` is still sent to Skydive. Codex can retain tool arguments, and Skydive can see the selected page.
+
 When automatic return is armed, the receipt temporarily retains the Codex process ID, start time and window number, and the work process ID and start time when known. After consumption only the focus outcome remains for this feature. The server can finish a pending return while waiting for another request. It starts no separate watcher process.
 
 Codex receives the task arguments and tool result. Its normal history and retention settings apply. No conversation transcript is loaded by the bridge. The CLI supports JSON over stdin to avoid putting task content in process arguments. Terminal history and client logs are separate concerns.

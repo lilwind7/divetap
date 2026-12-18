@@ -12,6 +12,8 @@ Codex knows what you just built. It sends one short instruction to [OpenAI Skydi
 
 **Watch each step, then come back to Codex.** Ask Codex to inspect a preview, fix the layout and check it again. After each inspection DiveTap brings your original Codex Desktop window back into view. You can follow the edits between checks. To keep the preview in front, say “stay on the work page after this step.” [How window switching works](docs/usage.md#following-each-step)
 
+**Reuse the browser tab you already have open.** Ask Codex to check a local preview in Chrome and come back to the same tab after a fix. With existing Automation access, DiveTap can find a background Chrome tab by URL across normal windows. It falls back to accessible window addresses and tab titles without asking for new permissions. [How browser reuse works](docs/usage.md#reusing-browser-tabs)
+
 In [one live Codex test](docs/verification.md), the first call returned a ticket in **534 ms**. The next call got the correct six-digit code in **6.552 s**. The test window recorded one click on the right row. The illustration above uses sample data.
 
 ## Quick start

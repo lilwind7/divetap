@@ -31,11 +31,32 @@ In Codex Desktop, each fresh `divetap_run` can make its own trip out and back. W
 }
 ```
 
-- `focus_app` (CLI `--focus-app ID`) brings an already running app's current window to the front before sending. Use a known bundle ID. When set, a missing, hidden or ambiguous app prevents dispatch. It cannot select a specific browser tab or restrict Skydive's access.
+- `focus_app` (CLI `--focus-app ID`) brings an already running app to the front before sending. Use a known bundle ID. When set, a missing, hidden or ambiguous app prevents dispatch. Browser selection is described below. This option cannot restrict Skydive's access.
 - Omit `return_to_codex` for automatic return when Codex Desktop is in front or identified as the caller. Use `false` (CLI `--stay`) to leave the work page in view for that step, or `true` (`--return-to-codex`) to request a return from another client. DiveTap never launches Codex. Neither option is included in the Skydive prompt.
 - The return waits for a matching completed reply and any local label check. It also works for a question or blocker. An open MCP server watches a pending step for up to two minutes while idle. A CLI that exited after `--wait 0` leaves completion to the next `result` call. Keep the normal result check to get the answer in either case.
 - `focus` is optional. `pending` means the return is armed. `restored` or `already_front` records what happened on completion. Reading that receipt again cannot repeat the switch. A switch does not prove the task succeeded. Always check `status` and `verified`.
 - A changed or minimized Codex window, a different foreground app when the work process is known, cancellation, an uncertain outcome, a newer task or an expired receipt can suppress the return. The bridge identifies a window, so it cannot undo a manual chat or tab change inside it.
+
+### Reusing browser tabs
+
+Ask for the page you want, for example “Check the build status in the Chrome tab I already have open. After the fix, check that same tab again.” Give each new check a fresh key. Reuse the same selector while the page still matches.
+
+```json
+{
+  "task": "Read the first failing check in the selected preview.",
+  "focus_app": "com.google.Chrome",
+  "browser_url": "http://localhost:3000/preview",
+  "key": "build-after-fix"
+}
+```
+
+- **Known open page.** Use `browser_url` or `browser_title` (CLI `--browser-url` or `--browser-title`). Supply just one. It must match an existing tab. A URL must use HTTP or HTTPS without credentials. Scheme and host case, default ports and an empty root path are normalized. Path, query and fragment still matter. Titles match exactly. The selected tab wins a tie. Otherwise an ambiguous or missing selector stops the handoff. Use `browser_tab_ambiguous` or `browser_tab_not_found` to resolve the target before trying again.
+- **Ordinary visit.** Name the running browser with `focus_app` or set `reuse_browser: true` (`--reuse-browser`) for the default browser. DiveTap also recognizes common Chrome, Safari and browser requests. Put one destination URL in `task` with `mode: "act"` for authorized navigation. DiveTap looks for an open match first. When only a window matches, it asks Skydive to check existing tabs and use at most one new tab there if necessary. For a read-only check with a recognized URL, an existing match is required.
+- **Separate window or tab.** Only when the user asks, set `reuse_browser: false` (`--no-browser-reuse`), omit the selectors and describe the desired new window or tab in the task.
+
+`browser: "tab_reused"` means the bridge selected and rechecked a matching tab before dispatch. `window_reused` means it brought forward an existing window. The picker never navigates, closes a tab, or opens a window. Skydive can still operate the desktop after dispatch. The receipt describes the starting state.
+
+Chrome can match background tab URLs in normal, non-minimized windows when macOS already allows Automation. Otherwise DiveTap uses Accessibility to check the selected page in each eligible window and native tab titles when exposed. Other recognized browsers use this fallback. If an inactive tab cannot be matched, select it manually or try its exact title. Do not put secrets in selectors. A preview prints the planned instructions without inspecting your browser.
 
 ### Opening a stopped Skydive
 

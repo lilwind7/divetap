@@ -11,7 +11,8 @@ struct Runner {
     var restore: (CodexWindow, Double) -> String = { $0.restore(since: $1) }
 
     static func live(
-        for request: Request? = nil, demo: Bool = false, interrupted: @escaping () -> Bool = { false }
+        for request: Request? = nil, demo: Bool = false, desktop: MacDesktop = MacDesktop(),
+        interrupted: @escaping () -> Bool = { false }
     ) throws -> Runner {
         let ledger = try Ledger()
         var target: CodexWindow?
@@ -23,7 +24,7 @@ struct Runner {
             if request.launch { try HostLauncher.openIfNeeded(cancelled: interrupted) }
         }
         return Runner(
-            ledger: ledger, source: try TaskStore(), desktop: MacDesktop(), interrupted: interrupted,
+            ledger: ledger, source: try TaskStore(), desktop: desktop, interrupted: interrupted,
             returnTarget: target)
     }
 
@@ -35,14 +36,26 @@ struct Runner {
             return answer
         }
         try checkLast()
+        try checkCancellation()
+        let selection = try request.browser.flatMap {
+            try desktop.prepareBrowser($0, explicitApp: request.focusApp != nil)
+        }
+        if request.browser?.required == true && selection?.outcome != .tab { throw BrowserPicker.missing }
         let baseline = try request.check.map { try desktop.baseline($0) }
-        var ticket = try Ticket(request, source: source, evidence: baseline, time: now())
+        var ticket = try Ticket(
+            request, source: source, evidence: baseline, time: now(), browser: selection?.outcome)
         if request.returnToCodex != false { ticket.returnTarget = returnTarget }
+        if ticket.returnTarget != nil, let pid = selection?.app?.processIdentifier {
+            ticket.returnTarget?.work = .init(pid: pid, launch: try MacDesktop().startTime(pid))
+        }
         var committed = false
         do {
             try checkCancellation()
-            try desktop.submit(request.prompt(marker: ticket.marker), focusApp: request.focusApp) {
+            try selection?.confirm()
+            let prompt = request.prompt(marker: ticket.marker, browserOutcome: ticket.browser)
+            try desktop.submit(prompt, focusApp: request.focusApp, browser: selection) {
                 try checkCancellation()
+                try selection?.confirm()
                 guard try source.latest() == ticket.floor else { throw TaskStore.changed }
                 try ledger.save(ticket)
                 committed = true
@@ -103,6 +116,7 @@ struct Runner {
             "elapsed_ms": Int((clockNow() - start) * 1000),
         ]
         if let outcome = ticket.focusOutcome { object["focus"] = outcome }
+        if let browser = ticket.browser { object["browser"] = browser.rawValue }
         if state == "pending", ticket.returnTarget != nil { object["focus"] = "pending" }
         object.merge(extra) { _, new in new }
         return object

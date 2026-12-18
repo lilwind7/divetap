@@ -18,7 +18,11 @@ final class Fake: Desktop, TaskSource {
     var nativeID: Int64 = 43
     var reason: String?
     var workApps: [String?] = []
-    func submit(_ text: String, focusApp: String?, commit: () throws -> Void) throws {
+    var selectBrowser: (BrowserIntent) throws -> BrowserSelection? = { _ in nil }
+    func prepareBrowser(_ intent: BrowserIntent, explicitApp: Bool) throws -> BrowserSelection? {
+        try selectBrowser(intent)
+    }
+    func submit(_ text: String, focusApp: String?, browser: BrowserSelection?, commit: () throws -> Void) throws {
         workApps.append(focusApp)
         self.text = text
         try beforeCommit()

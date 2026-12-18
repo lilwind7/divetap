@@ -25,13 +25,15 @@ def temporary_home():
     try:
         yield home
     finally:
-        # A Codex cache writer can finish just after app-server exits.
+        # A Codex or Chrome cache writer can rename a file during cleanup.
         for attempt in range(10):
             try:
                 shutil.rmtree(home)
                 break
             except OSError as exc:
-                if exc.errno != errno.ENOTEMPTY or attempt == 9:
+                if exc.errno == errno.ENOENT and not os.path.exists(home):
+                    break
+                if exc.errno not in (errno.ENOTEMPTY, errno.ENOENT) or attempt == 9:
                     raise
                 time.sleep(0.15)
 
@@ -198,6 +200,7 @@ class Client:
             if not doctor["ready"]:
                 raise RuntimeError("Run divetap doctor first")
             live_check(call, binary, home, roundtrip)
+        return call
 
 
 def main():

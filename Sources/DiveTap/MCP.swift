@@ -59,6 +59,16 @@ enum Tools {
                     "focus_app": string(
                         "Known bundle ID of the user's running work app. Bring it forward before this step, including on follow-ups after returning to Codex. Never guess."
                     ),
+                    "reuse_browser": [
+                        "type": "boolean",
+                        "description":
+                            "Prefer open tabs and windows. Automatic for browser requests. Set true for an unnamed browser, false only when the user asks for a separate tab or window.",
+                    ],
+                    "browser_url": string(
+                        "Local selector for an already open tab. Exact HTTP(S) URL only, no secrets. Fails before dispatch if absent. Omit for new navigation."
+                    ),
+                    "browser_title": string(
+                        "An exact existing tab title instead of browser_url. Stays local. Use only when known."),
                     "check_app": string(
                         "For act with check_text, a running app's macOS bundle ID. Does not constrain screen access."
                     ),
@@ -81,7 +91,7 @@ enum Tools {
     }()
 
     static func call(
-        _ name: String, _ args: Object, cancelled: @escaping () -> Bool,
+        _ name: String, _ args: Object, desktop: MacDesktop = MacDesktop(), cancelled: @escaping () -> Bool,
         onPending: (PendingFocus) -> Void = { _ in }
     ) throws -> Object {
         switch name {
@@ -91,7 +101,7 @@ enum Tools {
         case "divetap_run":
             let request = try Request(args)
             guard !cancelled() else { throw Problem("cancelled", "Client cancelled before dispatch.") }
-            let runner = try Runner.live(for: request, interrupted: cancelled)
+            let runner = try Runner.live(for: request, desktop: desktop, interrupted: cancelled)
             let result = try runner.run(request)
             if result["focus"] as? String == "pending", result["reused"] == nil,
                 let ticket = runner.ledger.tickets.last, ticket.id == result["id"] as? String
@@ -120,6 +130,9 @@ enum Tools {
 final class MCPServer {
     private var initialized = false
     private var pending: PendingFocus?
+    private let desktop: MacDesktop
+
+    init(desktop: MacDesktop = MacDesktop()) { self.desktop = desktop }
     static let versions = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 
     enum RequestID: Equatable {
@@ -186,7 +199,7 @@ final class MCPServer {
                 ])
             }
             do {
-                let result = try Tools.call(name, args, cancelled: cancelled) { pending = $0 }
+                let result = try Tools.call(name, args, desktop: desktop, cancelled: cancelled) { pending = $0 }
                 if let current = pending, result["id"] as? String == current.ticket.id,
                     result["focus"] as? String != "pending"
                 {

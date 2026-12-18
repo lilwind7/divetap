@@ -66,10 +66,16 @@ final class MCPTests: XCTestCase {
                 XCTAssertEqual(flag["type"] as? String, "boolean")
                 XCTAssertEqual((props["return_to_codex"] as? Object)?["type"] as? String, "boolean")
                 XCTAssertEqual((props["focus_app"] as? Object)?["type"] as? String, "string")
+                XCTAssertEqual((props["reuse_browser"] as? Object)?["type"] as? String, "boolean")
+                XCTAssertEqual((props["browser_url"] as? Object)?["type"] as? String, "string")
+                XCTAssertEqual((props["browser_title"] as? Object)?["type"] as? String, "string")
             } else {
                 XCTAssertNil(props["launch"])
                 XCTAssertNil(props["return_to_codex"])
                 XCTAssertNil(props["focus_app"])
+                XCTAssertNil(props["reuse_browser"])
+                XCTAssertNil(props["browser_url"])
+                XCTAssertNil(props["browser_title"])
             }
         }
         XCTAssertThrowsError(try Tools.call("divetap_run", ["task": "Read", "launch": true], cancelled: { true })) {

@@ -2,7 +2,8 @@ import AppKit
 import ApplicationServices
 
 protocol Desktop {
-    func submit(_ text: String, focusApp: String?, commit: () throws -> Void) throws
+    func prepareBrowser(_ intent: BrowserIntent, explicitApp: Bool) throws -> BrowserSelection?
+    func submit(_ text: String, focusApp: String?, browser: BrowserSelection?, commit: () throws -> Void) throws
     func baseline(_ check: Check) throws -> Evidence
     func verify(_ evidence: Evidence) -> Bool
 }
@@ -261,13 +262,24 @@ final class Skydive {
 }
 
 struct MacDesktop: Desktop {
-    func submit(_ text: String, focusApp: String?, commit: () throws -> Void) throws {
+    var browserResolver: (BrowserIntent, Bool) throws -> NSRunningApplication? = BrowserPicker.resolve
+
+    func prepareBrowser(_ intent: BrowserIntent, explicitApp: Bool) throws -> BrowserSelection? {
+        _ = RunLoop.current.run(mode: .default, before: Date())
+        guard let app = try browserResolver(intent, explicitApp) else { return nil }
+        _ = try Skydive(app: OfficialApp.running()).inspect()
+        return try BrowserPicker.select(intent, in: app)
+    }
+
+    func submit(_ text: String, focusApp: String?, browser: BrowserSelection?, commit: () throws -> Void) throws {
         _ = RunLoop.current.run(mode: .default, before: Date())
         let skydive = try Skydive(app: OfficialApp.running())
-        let workApp = try focusApp.map { bundle in
-            _ = try skydive.inspect()
-            return try showWorkApp(bundle)
-        }
+        let workApp =
+            try browser?.app
+            ?? focusApp.map { bundle in
+                _ = try skydive.inspect()
+                return try showWorkApp(bundle)
+            }
         try skydive.send(text, workApp: workApp, commit: commit)
     }
 

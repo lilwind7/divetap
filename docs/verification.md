@@ -47,3 +47,9 @@ With Codex Desktop in front, `make focus-check` exercises the visible test board
 For an optional end-to-end check, use `python3 scripts/check_codex.py --live-roundtrip` from Codex Desktop after building. This uses your screen and allowance for **two real Skydive tasks**. Keep private windows hidden. The same temporary thread first opens the failed row and verifies the code. After returning to Codex, it brings the board back for a read-only follow-up. The client checks the foreground application independently before requesting the asynchronous result and rejects another click. Keep the output local.
 
 For reproducible comparisons use the [benchmark instructions](benchmark.md). Keep the same hardware, Skydive version, app state and task distribution. Separate cold and warm starts, include preflight failures and report correctness and duplicate actions. Do not make a speed claim from one result.
+
+## Check browser reuse
+
+Run `make browser-check` with Google Chrome in `/Applications`. The test uses an isolated temporary profile, two windows and four loopback pages. It exercises the Accessibility fallback, missing targets, changed selections and, when already authorized, Chrome background tab lookup by URL. The browser lookup is pinned to the test child. This check sends no Skydive tasks.
+
+For an optional end-to-end check, run `python3 -B scripts/check_browser.py --live` from Codex Desktop after building the fixture. This spends allowance on **two real observations** and exposes the desktop to Skydive. Hide sensitive windows first. A temporary Codex thread reads separate random values on the same page. The script checks the answers, return to Codex, window and tab counts and HTTP requests. The fixture uses the production MCP server with browser lookup restricted to the temporary Chrome process. Keep results local.

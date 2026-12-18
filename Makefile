@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: build test check install uninstall doctor demo codex-check window-check focus-check
+.PHONY: build test check install uninstall doctor demo codex-check window-check focus-check browser-check
 build:
 	swift build -c release
 
@@ -31,3 +31,10 @@ window-check: build
 
 focus-check: build
 	DIVETAP_TEST_FOCUS=1 DIVETAP_TEST_EXECUTABLE="$(CURDIR)/.build/release/divetap" swift test --filter WindowTests
+
+.build/browser-fixture: $(filter-out Sources/DiveTap/main.swift,$(wildcard Sources/DiveTap/*.swift)) scripts/browser_fixture.swift
+	mkdir -p .build
+	xcrun swiftc -parse-as-library -swift-version 5 -O $^ -o $@
+
+browser-check: .build/browser-fixture
+	python3 -B scripts/check_browser.py

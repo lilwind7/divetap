@@ -9,7 +9,11 @@ private final class Simulation: Desktop, TaskSource {
     var prompt = ""
     func latest() -> Int64 { 8 }
 
-    func submit(_ text: String, focusApp: String?, commit: () throws -> Void) throws {
+    func prepareBrowser(_ intent: BrowserIntent, explicitApp: Bool) throws -> BrowserSelection? {
+        throw BrowserPicker.unavailable
+    }
+
+    func submit(_ text: String, focusApp: String?, browser: BrowserSelection?, commit: () throws -> Void) throws {
         try commit()
         sends += 1
         prompt = text
