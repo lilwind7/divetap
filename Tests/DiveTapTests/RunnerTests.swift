@@ -273,6 +273,29 @@ final class RunnerTests: XCTestCase {
         XCTAssertEqual(fake.count, 1)
     }
 
+    func testFollowUpDoesNotInheritPriorFactsOrRetryAQuestion() throws {
+        fake.mode = "done"
+        fake.reply = "OK A-102"
+        let first = try Request(["task": "Read the order ID.", "context": "East only."])
+        XCTAssertEqual(try runner.run(first)["answer"] as? String, "A-102")
+
+        fake.reply = "ASK Which order in West?"
+        let next = try Request(
+            ["task": "Open the order.", "mode": "act", "context": "West only.", "fields": ["status"]],
+            scope: "private-thread")
+        let result = try runner.run(next)
+        XCTAssertTrue(fake.text.contains("West only."))
+        XCTAssertTrue(fake.text.contains("Ignore prior tasks"))
+        for hidden in ["East", "A-102", "private-thread"] {
+            XCTAssertFalse(fake.text.contains(hidden))
+        }
+        XCTAssertEqual(result["status"] as? String, "needs_input")
+        XCTAssertEqual(result["question"] as? String, "Which order in West?")
+        XCTAssertNil(result["data"])
+        XCTAssertEqual(try runner.run(next)["reused"] as? Bool, true)
+        XCTAssertEqual(fake.count, 2)
+    }
+
     func testQuestionsCannotPassAnAnswerCheck() throws {
         fake.mode = "done"
         fake.reply = "ASK Which account?"

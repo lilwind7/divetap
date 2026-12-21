@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 
 typealias Object = [String: Any]
-let version = "0.5.0"  // Keep in sync with tagged builds.
+let version = "0.5.1"  // Keep in sync with tagged builds.
 
 func digest(_ string: String) -> String {
     SHA256.hash(data: Data(string.utf8)).map { String(format: "%02x", $0) }.joined()

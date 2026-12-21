@@ -16,7 +16,7 @@ Codex knows what you just built. It sends one short instruction to [OpenAI Skydi
 
 In [one live Codex test](docs/verification.md), the first call returned a ticket in **534 ms**. The next call got the correct six-digit code in **6.552 s**. The test window recorded one click on the right row. The illustration above uses sample data.
 
-**Carry the right details into the next step.** If you switch from East to West, Codex should name West and the exact order ID in its next request. DiveTap catches common ambiguous follow-ups before dispatch and can compare a reply with a reference that stays local. [How follow-ups work](docs/usage.md#checking-a-follow-up)
+**Carry the right details into the next step.** If you switch from East to West, Codex should name West and the exact order ID in its next request. DiveTap catches common ambiguous follow-ups before dispatch. It asks Skydive to ignore earlier tasks and memory, use only this request and the current screen, and ask before acting if required details are missing or conflict. [How follow-ups work](docs/usage.md#checking-a-follow-up)
 
 ## Quick start
 

@@ -84,6 +84,8 @@ A successful structured reply has `status: "reported"` and `data` with exactly t
 
 Codex supplies the latest target, a single action or observation, its stopping point and what to return. Validate identifiers from earlier replies against trusted data before using them. Keep earlier instructions out of the request when the user changes direction. The bridge does not load the conversation or accumulate a second history.
 
+Every MCP and CLI step asks Skydive to use only the current request and the visible task screen, ignoring earlier tasks, memory and shared notes. If required details are missing or conflict, Skydive should stop before acting and return a question (`needs_input`). Resolve it in Codex before sending a new step. These instructions do not erase or isolate Skydive memory across chats. Keep sensitive data out of prompts and off the screen.
+
 For example, after checking a mobile build, the user asks to inspect **Desktop** instead. Codex knows the intended revision from a local build manifest.
 
 ```json
