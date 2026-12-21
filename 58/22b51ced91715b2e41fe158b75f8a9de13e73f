@@ -1,0 +1,35 @@
+Tests/DiveTapTests/RequestTests.swift
+  s_d1e844fb336ba6::t_0809156094493f 105-109
+Sources/DiveTap/MCP.swift
+  s_d1e844fb336ba6::t_4742a5fc60460b 30-31,39
+Tests/DiveTapTests/RunnerTests.swift
+  s_d1e844fb336ba6::t_42c3169d404ebb 276-298
+README.zh-CN.md
+  s_d1e844fb336ba6::t_166b13317859a3 19
+Sources/DiveTap/Request.swift
+  s_d1e844fb336ba6::t_a85ef8a5923135 155-158
+Sources/DiveTap/Support.swift
+  s_d1e844fb336ba6::t_317dea89f289d3 6
+docs/usage.md
+  s_d1e844fb336ba6::t_bb25c01a7b51d3 87-88
+skills/divetap/SKILL.md
+  s_d1e844fb336ba6::t_e956b865c4bcc2 11
+README.md
+  s_d1e844fb336ba6::t_3eab5689cb3c25 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5822b51ced91715b2e41fe158b75f8a9de13e73f",
+  "prompts": {},
+  "sessions": {
+    "s_d1e844fb336ba6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28808-c0eb-71a1-b352-0e456f7dc1f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "congjun <congjun@didiglobal.com>"
+    }
+  }
+}
