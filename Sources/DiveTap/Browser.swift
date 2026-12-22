@@ -1,11 +1,12 @@
 import AppKit
 import ApplicationServices
 
-/// Only the outcome is retained in the receipt. The browser connection and
-/// the live precondition are scoped to one new submission.
+/// The live precondition is scoped to one submission. Only local metadata
+/// for a later explicit continuation can survive the call.
 struct BrowserSelection {
     let outcome: BrowserOutcome
     let app: NSRunningApplication?
+    var chrome: ChromeStart?
     let valid: () -> Bool
 
     func confirm() throws {
@@ -14,6 +15,10 @@ struct BrowserSelection {
 }
 
 enum BrowserPicker {
+    static let expired = Problem(
+        "browser_tab_unavailable",
+        "Cannot confirm the original Chrome tab in this client. No task sent. Resolve the current page with an exact selector. Do not open a replacement."
+    )
     static let changed = Problem(
         "browser_changed", "The selected browser window or tab changed. Check it before continuing.")
     static let unavailable = Problem(
@@ -60,9 +65,11 @@ enum BrowserPicker {
             let id = app.bundleIdentifier, BrowserIntent.known.contains(id),
             intent.bundle == nil || intent.bundle == id
         else { throw unavailable }
+        guard intent.from == nil || intent.pinned != nil else { throw expired }
         if !accessibilityOnly, let chrome = ChromeTabs(app) {
             return try chrome.select(intent)
         }
+        guard intent.pinned == nil else { throw expired }
         return try selectAccessible(intent, app: app)
     }
 

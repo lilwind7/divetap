@@ -39,7 +39,7 @@ In Codex Desktop, each fresh `divetap_run` can make its own trip out and back. W
 
 ### Reusing browser tabs
 
-Ask for the page you want, for example “Check the build status in the Chrome tab I already have open. After the fix, check that same tab again.” Give each new check a fresh key. Reuse the same selector while the page still matches.
+Ask for the page you want, for example “Check the build status in the Chrome tab I already have open. After the fix, check that same tab again.” Give each new check a fresh key.
 
 ```json
 {
@@ -50,6 +50,7 @@ Ask for the page you want, for example “Check the build status in the Chrome t
 }
 ```
 
+- **Continue in Chrome.** When a successful result includes `browser_from`, pass that value as `browser_from` (CLI `--browser-from ID`) on the next step in that tab. Omit the URL and title selectors. Name the expected page and action, even when following a receipt. The browser process, tab ID, scheme, host and port must still match. The path, query, fragment and title can change. The reference is local to the original MCP connection or CLI scope, subject to the receipt's 24-hour lifetime. It requires existing Chrome Automation permission. A missing tab, changed origin or stale reference stops the step. Resolve the current page with an exact selector before continuing. Never open a replacement to recover from a failed lookup.
 - **Known open page.** Use `browser_url` or `browser_title` (CLI `--browser-url` or `--browser-title`). Supply just one. It must match an existing tab. A URL must use HTTP or HTTPS without credentials. Scheme and host case, default ports and an empty root path are normalized. Path, query and fragment still matter. Titles match exactly. The selected tab wins a tie. Otherwise an ambiguous or missing selector stops the handoff. Use `browser_tab_ambiguous` or `browser_tab_not_found` to resolve the target before trying again.
 - **Ordinary visit.** Name the running browser with `focus_app` or set `reuse_browser: true` (`--reuse-browser`) for the default browser. DiveTap also recognizes common Chrome, Safari and browser requests. Put one destination URL in `task` with `mode: "act"` for authorized navigation. DiveTap looks for an open match first. When only a window matches, it asks Skydive to check existing tabs and use at most one new tab there if necessary. For a read-only check with a recognized URL, an existing match is required.
 - **Separate window or tab.** Only when the user asks, set `reuse_browser: false` (`--no-browser-reuse`), omit the selectors and describe the desired new window or tab in the task.

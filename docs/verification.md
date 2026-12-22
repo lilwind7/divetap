@@ -60,6 +60,10 @@ Each case runs through an ephemeral Codex app-server thread and MCP on an isolat
 
 ## Check browser reuse
 
+After building the fixture, run `python3 -B scripts/check_navigation.py` with existing Chrome Automation permission. The local test page switches from a list to a detail view and back while the original tab is in the background. The test checks that its old URL stops matching and the original tab can still be selected. No Skydive task is sent.
+
+Adding `--live` runs **three real Skydive actions** in a temporary Codex thread. Start in Codex Desktop and hide private windows. The script passes the previous result's `browser_from` on each follow-up, selects a different window between steps and checks the page, random codes, browser layout and return to Codex. Keep results local.
+
 Run `make browser-check` with Google Chrome in `/Applications`. The test uses an isolated temporary profile, two windows and four loopback pages. It exercises the Accessibility fallback, missing targets, changed selections and, when already authorized, Chrome background tab lookup by URL. The browser lookup is pinned to the test child. This check sends no Skydive tasks.
 
 For an optional end-to-end check, run `python3 -B scripts/check_browser.py --live` from Codex Desktop after building the fixture. This spends allowance on **two real observations** and exposes the desktop to Skydive. Hide sensitive windows first. A temporary Codex thread reads separate random values on the same page. The script checks the answers, return to Codex, window and tab counts and HTTP requests. The fixture uses the production MCP server with browser lookup restricted to the temporary Chrome process. Keep results local.

@@ -34,6 +34,8 @@ struct Ticket: Codable {
     let answerHash: String?
     let evidence: Evidence?
     let browser: BrowserOutcome?
+    var chromeStart: ChromeStart?
+    var chromeTab: ChromeTab?
     var row: Int64?
     var submission: String?
     var proof: Bool?
@@ -150,6 +152,13 @@ final class Ledger {
             $0.keyHash == nil && $0.scopeHash == request.scopeHash && $0.inputHash == request.fingerprint
                 && now - $0.created < 90
         }.map(compatible)
+    }
+
+    func chromeTab(_ id: String, scope: String) throws -> ChromeTab {
+        guard let ticket = try? ticket(id), ticket.scopeHash == scope, let tab = ticket.chromeTab else {
+            throw BrowserPicker.expired
+        }
+        return tab
     }
 
     func ticket(_ id: String) throws -> Ticket {

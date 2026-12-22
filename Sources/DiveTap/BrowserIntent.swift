@@ -54,13 +54,24 @@ struct BrowserIntent {
     let bundle: String?
     let target: BrowserTarget?
     let required: Bool
+    var from: String?
+    // Resolved by Runner against this client's completed receipts only.
+    var pinned: ChromeTab?
 
     static func parse(
         _ args: Object, task: String, focusApp: String?, reuse: Bool?
     ) throws -> BrowserIntent? {
-        let required = args["browser_url"] != nil || args["browser_title"] != nil
-        guard !(required && reuse == false), args["browser_url"] == nil || args["browser_title"] == nil else {
-            throw Problem.invalid("Use one browser_url or browser_title with browser reuse enabled.")
+        let selectors = ["browser_url", "browser_title", "browser_from"].filter { args[$0] != nil }
+        let required = !selectors.isEmpty
+        guard !(required && reuse == false), selectors.count <= 1 else {
+            throw Problem.invalid("Use one browser_url, browser_title or browser_from with browser reuse enabled.")
+        }
+        if args["browser_from"] != nil {
+            let id = try args.string("browser_from")
+            guard id.matches(#"\A[0-9a-f]{32}\z"#), focusApp == nil || focusApp == chrome else {
+                throw Problem.invalid("Use browser_from with a Chrome receipt ID and no other browser.")
+            }
+            return BrowserIntent(bundle: chrome, target: nil, required: true, from: id)
         }
         if let focusApp, !known.contains(focusApp) {
             guard !required, reuse != true else {
@@ -101,6 +112,10 @@ struct BrowserIntent {
     }
 
     func instruction(_ outcome: BrowserOutcome?, observe: Bool) -> String {
+        if from != nil {
+            return
+                " The original Chrome tab is selected. Its URL or title may have changed. Stay in this tab. Never open another tab or window. If the page is unexpected, stop and ask."
+        }
         if outcome == .tab || required {
             return
                 " The requested browser tab is already selected. Work in place. Do not open another tab or window."

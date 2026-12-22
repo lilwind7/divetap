@@ -45,23 +45,71 @@ enum BrowserFixture {
             let desktop = MacDesktop(browserResolver: { intent, _ in
                 try layout()
                 guard intent.bundle == BrowserIntent.chrome,
-                    intent.target == address || intent.target == label
+                    intent.target == address || intent.target == label || intent.pinned != nil
                 else { throw BrowserPicker.unavailable }
                 return app
             })
             MCPServer(desktop: desktop).serve()
             return
         }
-        if args[1] == "verify" {
-            try require(current() == base + "/target", "wrong_active_tab")
+        if args[1] == "verify" || args[1] == "detail" {
+            try require(current() == base + (args[1] == "detail" ? "/detail" : "/target"), "wrong_active_tab")
             return
         }
-        guard args[1] == "check" else { throw BrowserPicker.unavailable }
+        guard ["check", "follow", "hide"].contains(args[1]) else { throw BrowserPicker.unavailable }
         let start = Date().timeIntervalSince1970
         let origin = CodexWindow.capture(nil)
         func select(_ target: BrowserTarget?, strict: Bool = true, ax: Bool = false) throws -> BrowserSelection {
             let intent = BrowserIntent(bundle: BrowserIntent.chrome, target: target, required: strict)
             return try BrowserPicker.select(intent, in: app, accessibilityOnly: ax)
+        }
+        if args[1] == "follow" || args[1] == "hide" {
+            defer { if let origin { _ = origin.restore(since: start) } }
+            func hideTab() throws {
+                _ = try select(.url(base + "/left"))
+                _ = try select(.url(base + "/right"))
+                try require(current() == base + "/right", "wrong_window")
+            }
+            if args[1] == "hide" {
+                try hideTab()
+                return
+            }
+            guard ChromeTabs(app) != nil else { throw BrowserPicker.unavailable }
+            let first = try select(address)
+            guard case .selected(let anchor) = first.chrome else { throw BrowserPicker.missing }
+            let window = try select(nil, strict: false)
+            try require(window.chrome?.completed() == anchor, "wrong_window_anchor")
+            let visit = ChromeStart.visit(anchor.process, addressHash: digest(base + "/target"))
+            try require(visit.completed() == anchor, "wrong_visit_anchor")
+            let follow = BrowserIntent(bundle: BrowserIntent.chrome, target: nil, required: true, pinned: anchor)
+            guard let missing = ChromeTab(process: anchor.process, id: "missing", address: base + "/target")
+            else { throw BrowserPicker.unavailable }
+            var stale = follow
+            stale.pinned = missing
+            for (intent, ax) in [(follow, true), (stale, false)] {
+                do {
+                    _ = try BrowserPicker.select(intent, in: app, accessibilityOnly: ax)
+                    throw Problem("unsafe_fallback", "")
+                } catch let error as Problem where error == BrowserPicker.expired {}
+            }
+            for path in ["/detail", "/target"] {
+                try hideTab()
+                let signal = try Data(contentsOf: URL(string: base + "/advance")!)
+                try require(String(decoding: signal, as: UTF8.self) == path, "page_not_ready")
+                let found = try BrowserPicker.select(follow, in: app)
+                try require(until(2) { current() == base + path }, "wrong_follow_up")
+                try require(found.outcome == .tab && found.valid(), "lost_tab")
+                try layout()
+                if path == "/detail" {
+                    try require(visit.completed() == nil, "stale_visit")
+                    do {
+                        _ = try select(address)
+                        throw Problem("stale_url_accepted", "")
+                    } catch let error as Problem where error == BrowserPicker.missing {}
+                }
+            }
+            print(encode(["follow": true, "layout": "intact"]))
+            return
         }
 
         // Locate another window, then a background tab without Automation.

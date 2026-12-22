@@ -83,6 +83,7 @@ final class MCPTests: XCTestCase {
                 XCTAssertEqual((props["reuse_browser"] as? Object)?["type"] as? String, "boolean")
                 XCTAssertEqual((props["browser_url"] as? Object)?["type"] as? String, "string")
                 XCTAssertEqual((props["browser_title"] as? Object)?["type"] as? String, "string")
+                XCTAssertEqual((props["browser_from"] as? Object)?["type"] as? String, "string")
                 XCTAssertEqual((props["expect_answer"] as? Object)?["type"] as? String, "string")
             } else {
                 XCTAssertNil(props["launch"])
@@ -91,6 +92,7 @@ final class MCPTests: XCTestCase {
                 XCTAssertNil(props["reuse_browser"])
                 XCTAssertNil(props["browser_url"])
                 XCTAssertNil(props["browser_title"])
+                XCTAssertNil(props["browser_from"])
                 XCTAssertNil(props["expect_answer"])
             }
         }

@@ -4,7 +4,8 @@ import Foundation
 struct Request {
     static let names: Set<String> = [
         "task", "context", "mode", "fields", "key", "check_app", "check_text", "wait_seconds", "launch",
-        "return_to_codex", "focus_app", "browser_url", "browser_title", "reuse_browser", "expect_answer",
+        "return_to_codex", "focus_app", "browser_url", "browser_title", "browser_from", "reuse_browser",
+        "expect_answer",
     ]
     let task: String
     let context: String
@@ -108,6 +109,7 @@ struct Request {
         var identity: [Any] = [task, context, mode, fields, check?.bundle ?? "", check?.targetHash ?? ""]
         // Preserve existing keys when no explicit work app was supplied.
         if let focusApp { identity.append(focusApp) }
+        if let from = browser?.from { identity.append(["browser_from", from]) }
         if args["browser_url"] != nil || args["browser_title"] != nil {
             switch browser?.target {
             case .url(let url): identity.append(["browser_url", url])

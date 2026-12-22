@@ -6,6 +6,78 @@ import XCTest
 final class BrowserTests: XCTestCase {
     private let page = "https://example.test/build/4?team=a#preview"
 
+    func testChromeIdentitySurvivesOnlySameOriginNavigationInOneProcessAndTab() throws {
+        func anchor(_ url: String, id: String = "9", launch: UInt64 = 42) -> ChromeTab? {
+            ChromeTab(process: .init(pid: 1, launch: launch), id: id, address: url)
+        }
+        let tab = try XCTUnwrap(anchor(page))
+        XCTAssertEqual(tab, anchor("https://EXAMPLE.TEST:443/list?filter=all#row"))
+        XCTAssertNotEqual(tab, anchor(page, id: "10"))
+        XCTAssertNotEqual(tab, anchor(page, launch: 43))
+        for other in [
+            "http://example.test/", "https://example.test:8443/", "https://example.test.evil/",
+            "https://sub.example.test/", "https://example.test@evil.test/",
+        ] { XCTAssertNotEqual(tab, anchor(other)) }
+        XCTAssertNil(anchor("chrome://settings"))
+    }
+
+    func testFollowSelectorIsStrictLocalAndPartOfStepIdentity() throws {
+        let id = String(repeating: "a", count: 32)
+        let input = try Request(CLI.arguments(["--browser-from", id, "Read the heading"]))
+        XCTAssertEqual(input.browser?.bundle, BrowserIntent.chrome)
+        XCTAssertEqual(input.browser?.from, id)
+        XCTAssertTrue(try XCTUnwrap(input.browser).required)
+        XCTAssertFalse(input.prompt(marker: "M").contains(id))
+        XCTAssertFalse(input.prompt(marker: "M").contains("one new tab"))
+        let other = try Request(["task": input.task, "browser_from": String(repeating: "b", count: 32)])
+        XCTAssertNotEqual(input.fingerprint, other.fingerprint)
+        for extra in [
+            ["browser_url": page], ["browser_title": "Title"], ["reuse_browser": false],
+            ["focus_app": BrowserIntent.safari], ["browser_from": "last"],
+        ] as [Object] {
+            var args: Object = ["task": "Read", "browser_from": id]
+            args.merge(extra) { _, new in new }
+            XCTAssertThrowsError(try Request(args))
+        }
+    }
+
+    func testFollowUsesOnlySuccessfulSameClientReceiptsAndDoesNotLeakTheSelector() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fake = Fake()
+        let runner = Runner(ledger: try Ledger(root: dir), source: fake, desktop: fake)
+        let tab = try XCTUnwrap(ChromeTab(process: .init(pid: 1, launch: 42), id: "local-tab", address: page))
+        fake.selectBrowser = { intent in
+            if intent.from != nil { XCTAssertEqual(intent.pinned, tab) }
+            return BrowserSelection(outcome: .tab, app: nil, chrome: .selected(tab), valid: { true })
+        }
+        let pending = try runner.run(Request(["task": "Read", "browser_url": page, "wait_seconds": 0]))
+        XCTAssertNil(pending["browser_from"])
+        let id = try XCTUnwrap(pending["id"] as? String)
+        XCTAssertThrowsError(try runner.ledger.chromeTab(id, scope: digest(Request.clientScope)))
+        fake.mode = "done"
+        let result = try runner.result(id: id, wait: 0)
+        XCTAssertEqual(result["browser_from"] as? String, id)
+        let args: Object = ["task": "Read heading", "browser_from": id]
+        XCTAssertThrowsError(try runner.run(Request(args, scope: "other-client"))) {
+            XCTAssertEqual($0 as? Problem, BrowserPicker.expired)
+        }
+        XCTAssertEqual(fake.count, 1)
+        let next = try runner.run(Request(args))
+        XCTAssertEqual(next["browser_from"] as? String, next["id"] as? String)
+        XCTAssertFalse(fake.text.contains(id))
+        XCTAssertTrue(fake.text.contains("Stay in this tab"))
+        XCTAssertEqual(try runner.run(Request(args))["reused"] as? Bool, true)
+        XCTAssertEqual(fake.count, 2)
+        fake.reply = "ASK Which row?"
+        let ask = try runner.run(Request(["task": "Inspect row", "browser_from": id]))
+        XCTAssertNil(ask["browser_from"])
+        XCTAssertThrowsError(try runner.run(Request(["task": "Read", "browser_from": ask["id"]!])))
+        let saved = try String(contentsOf: dir.appendingPathComponent("receipts.json"), encoding: .utf8)
+        XCTAssertFalse(saved.contains("example.test"))
+        XCTAssertFalse(saved.contains("local-tab"))
+    }
+
     func testMatchingDoesNotConfuseOriginsOrDifferentPages() throws {
         let canonical = try XCTUnwrap(BrowserTarget.address("HTTPS://EXAMPLE.TEST:443/build/4?team=a#preview"))
         XCTAssertEqual(canonical, page)

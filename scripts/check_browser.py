@@ -33,6 +33,14 @@ def pages(scenario=None):
 
         def do_GET(self):
             name = self.path.split("/")[-1]
+            if (name in ("advance", "wait") and self.path == prefix + "/" + name
+                    and hasattr(scenario, "route")):
+                body = scenario.route(name).encode()
+                self.send_response(200)
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(body)
+                return
             if self.path != prefix + "/" + name or name not in titles:
                 self.send_error(404)
                 return
@@ -54,8 +62,8 @@ def pages(scenario=None):
             self.wfile.write(doc)
 
         def do_POST(self):
-            if scenario and self.path in (prefix + "/0", prefix + "/1"):
-                index = int(self.path[-1])
+            if scenario and self.path in {f"{prefix}/{i}" for i in range(len(scenario.codes))}:
+                index = int(self.path.split("/")[-1])
                 scenario.clicks.append(index)
                 body = scenario.codes[index].encode()
                 self.send_response(200)
