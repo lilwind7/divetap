@@ -1,0 +1,19 @@
+docs/site.js
+  s_d1e844fb336ba6::t_c0a7cdfe8d58b7 15-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "8cbdcd619fc28aecbbaa869b3fa93535c09c108a",
+  "prompts": {},
+  "sessions": {
+    "s_d1e844fb336ba6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28808-c0eb-71a1-b352-0e456f7dc1f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "congjun <congjun@didiglobal.com>"
+    }
+  }
+}
