@@ -67,25 +67,61 @@
 <main>
 <dialog id="demo" aria-labelledby="demo-title">
 <div class="screen">
-<div class="demo-top"><span id="demo-title">DiveTap <small>演示</small></span><button id="play" data-replay="重播" data-play="播放" data-pause="暂停" hidden>播放演示</button><button id="close" aria-label="关闭">×</button></div>
+<div class="demo-top"><span id="demo-title">DiveTap <small>模拟演示</small></span><button id="play" data-replay="重播" data-play="播放" data-pause="暂停" hidden>播放演示</button><button id="close" aria-label="关闭">×</button></div>
 <div class="stack" aria-live="polite">
-<article class="pane p0">
-<div class="bar"><span class="dots"></span>Codex<span>01 / 03</span></div>
-<div class="pane-body">
-<p class="bubble"><strong>$divetap</strong> 点开失败项，查一下错误码。</p><p class="answer">我会在当前标签页查看，完成后切回来。</p>
-</div></article>
-<article class="pane p1" hidden>
-<div class="bar"><span class="dots"></span>Skydive<span>02 / 03</span></div>
-<div class="pane-body">
-<strong>构建检查</strong><div class="row"><i>✓</i> 单元测试</div><div class="row failed">× &nbsp;布局快照 <b>查看日志<span class="pointer" aria-hidden="true"><svg viewBox="0 0 26 32" fill="none" stroke-linejoin="round"><path d="M2 3 Q1 0 5 2 L23 14 Q27 17 22 18 L15 19 L11 27 Q9 30 8 26Z" fill="#09245b" stroke="#ecfbff" stroke-width="2"/><ellipse cx="13" cy="15" rx="12" ry="4" stroke="#43ddff" stroke-width="2" transform="rotate(-27 13 15)"/></svg></span></b></div><div class="code">错误码 <strong>481306</strong></div>
-</div></article>
-<article class="pane p2" hidden>
-<div class="bar"><span class="dots"></span>Codex<span>03 / 03</span></div>
-<div class="pane-body">
-<span class="result">✓ &nbsp;已收到结果</span><p class="returned">布局快照检查失败。<br><strong>481306</strong></p><p class="answer">我会在仓库里查这个错误码。</p>
-</div></article>
+  <article class="pane" id="ask">
+    <div class="bar"><span class="dots"></span>Codex<span>01 / 05</span></div>
+    <div class="pane-body">
+      <p class="bubble"><strong>$divetap</strong> 说好满 99 包邮，怎么还收了 8 块运费？帮我修好，再跑一遍。</p>
+      <p class="answer">我先让 Skydive 在你打开的购物车里试一下。</p>
+    </div>
+  </article>
+  <article class="pane" id="cart" hidden>
+    <div class="bar"><span class="dots"></span>Skydive · Chrome<span id="cart-step"></span></div>
+    <div class="pane-body">
+      <div class="cart-heading"><strong>购物车</strong><span>满 ¥99 包邮</span></div>
+      <div class="product">
+        <div class="coffee" aria-hidden="true"><i></i></div>
+        <div>日晒咖啡豆<small>200 g · ¥49.50</small></div>
+        <div class="quantity">
+          <button id="less" aria-label="减少一袋">−</button>
+          <output id="count">1</output>
+          <button id="more" aria-label="增加一袋">+<span class="pointer" aria-hidden="true"><svg viewBox="0 0 26 32" fill="none" stroke-linejoin="round"><path d="M2 3 Q1 0 5 2 L23 14 Q27 17 22 18 L15 19 L11 27 Q9 30 8 26Z" fill="#09245b" stroke="#ecfbff" stroke-width="2"/><ellipse cx="13" cy="15" rx="12" ry="4" stroke="#43ddff" stroke-width="2" transform="rotate(-27 13 15)"/></svg></span></button>
+        </div>
+      </div>
+      <div class="price">商品小计<span id="subtotal"></span></div>
+      <div class="price">运费<span id="shipping" data-free="免运费"></span></div>
+      <div class="price total">合计<strong id="total"></strong></div>
+    </div>
+  </article>
+  <article class="pane" id="fix" hidden>
+    <div class="bar"><span class="dots"></span>Codex<span>03 / 05</span></div>
+    <div class="pane-body">
+      <p>复现了。代码只给超过 ¥99 的订单包邮，刚好 ¥99 的漏掉了。</p>
+      <div class="patch"><small>shipping.ts</small>
+        <del>− subtotal &gt; 99 ? 0 : 8</del>
+        <ins>+ subtotal &gt;= 99 ? 0 : 8</ins>
+      </div>
+      <p class="answer">已改好。让 Skydive 回原标签页复测。</p>
+    </div>
+  </article>
+  <article class="pane" id="done" hidden>
+    <div class="bar"><span class="dots"></span>Codex<span>05 / 05</span></div>
+    <div class="pane-body">
+      <div class="result">✓ &nbsp;原标签页复测通过</div>
+      <p class="returned">满 ¥99，运费已免。</p>
+      <div class="compare"><del>¥107</del><span>→</span><strong>¥99</strong></div>
+      <p>同样两袋咖啡，合计少了 ¥8。</p>
+    </div>
+  </article>
 </div>
-<div class="steps"><button data-step="0" aria-pressed="true"><span>01</span> 发起任务</button><button data-step="1" aria-pressed="false"><span>02</span> 桌面操作</button><button data-step="2" aria-pressed="false"><span>03</span> 回到 Codex</button></div>
+<div class="steps">
+  <button data-step="0" aria-controls="ask" aria-pressed="true"><span>01</span> 提问</button>
+  <button data-step="1" aria-controls="cart" aria-pressed="false"><span>02</span> 复现</button>
+  <button data-step="2" aria-controls="fix" aria-pressed="false"><span>03</span> 修复</button>
+  <button data-step="3" aria-controls="cart" aria-pressed="false"><span>04</span> 复测</button>
+  <button data-step="4" aria-controls="done" aria-pressed="false"><span>05</span> 结果</button>
+</div>
 </div>
 </dialog>
 <section id="install">

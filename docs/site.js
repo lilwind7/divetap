@@ -1,15 +1,52 @@
-// This illustration never connects to a desktop or a service.
+// Local simulation. The two Chrome scenes reuse one working cart.
 const demo = document.querySelector('#demo');
-const play = document.querySelector('#play');
+const play = demo.querySelector('#play');
 const steps = [...demo.querySelectorAll('[data-step]')];
 const panes = [...demo.querySelectorAll('.pane')];
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const durations = [3600, 3800];
+const cart = demo.querySelector('#cart');
+const less = cart.querySelector('#less');
+const more = cart.querySelector('#more');
+const shipping = cart.querySelector('#shipping');
+const durations = [4200, 4200, 5200, 4200, 0];
 let active = 0;
-let remaining, started, timer;
+let quantity = 1;
+let elapsed = 0;
+let start;
+let frame;
+
+function money(amount) {
+  return '¥' + (Number.isInteger(amount) ? amount : amount.toFixed(2));
+}
+
+function setQuantity(count) {
+  quantity = count;
+  const subtotal = quantity * 49.5;
+  const fixed = active === 3;
+  const fee = fixed ? (subtotal >= 99 ? 0 : 8) : (subtotal > 99 ? 0 : 8);
+  cart.querySelector('#count').value = quantity;
+  cart.querySelector('#subtotal').textContent = money(subtotal);
+  shipping.textContent = fee ? money(fee) : shipping.dataset.free;
+  shipping.classList.toggle('error', subtotal === 99 && fee > 0);
+  shipping.classList.toggle('free', fee === 0);
+  cart.querySelector('#total').textContent = money(subtotal + fee);
+  less.disabled = quantity <= 1;
+  more.disabled = quantity >= 9;
+}
+
+// The pointer and the amount change share the same playback clock.
+function tick(now) {
+  elapsed = now - start;
+  if (elapsed >= durations[active]) {
+    show(active + 1, true);
+    return;
+  }
+  if (!cart.hidden && elapsed >= 1450 && quantity === 1) setQuantity(2);
+  frame = requestAnimationFrame(tick);
+}
 
 function playback(playing) {
-  clearTimeout(timer);
+  cancelAnimationFrame(frame);
   const last = active === steps.length - 1;
   const running = playing && !last;
   demo.classList.toggle('paused', !playing);
@@ -17,33 +54,40 @@ function playback(playing) {
   play.classList.toggle('playing', running);
   play.textContent = last ? play.dataset.replay : running ? play.dataset.pause : play.dataset.play;
   if (!running) return;
-  started = performance.now();
-  timer = setTimeout(() => show(active + 1, true), remaining);
+  start = performance.now() - elapsed;
+  frame = requestAnimationFrame(tick);
 }
 
 function show(index, playing) {
   active = index;
-  remaining = durations[index] || 0;
-  demo.style.setProperty('--duration', remaining + 'ms');
+  elapsed = 0;
+  demo.style.setProperty('--duration', durations[index] + 'ms');
   demo.classList.remove('running');
-  steps.forEach((button, i) => {
-    button.setAttribute('aria-pressed', String(i === index));
-    panes[i].hidden = i !== index;
-  });
+  const target = steps[index].getAttribute('aria-controls');
+  steps.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+  panes.forEach(pane => { pane.hidden = pane.id !== target; });
+  if (!cart.hidden) {
+    cart.querySelector('#cart-step').textContent = '0' + (index + 1) + ' / 05';
+    setQuantity(playing ? 1 : 2);
+  }
   playback(playing);
 }
 
+// Trying the quantity control stops the story. Play restages the original case.
+function explore(delta) {
+  playback(false);
+  demo.classList.remove('running');
+  setQuantity(quantity + delta);
+}
+less.addEventListener('click', () => explore(-1));
+more.addEventListener('click', () => explore(1));
 steps.forEach((button, i) => button.addEventListener('click', () => show(i, false)));
 play.hidden = false;
 play.addEventListener('click', () => {
-  if (play.classList.contains('playing')) {
-    remaining = Math.max(0, remaining - (performance.now() - started));
-    playback(false);
-  } else if (active === steps.length - 1) {
-    show(0, true);
-  } else {
-    playback(true);
-  }
+  if (play.classList.contains('playing')) playback(false);
+  else if (active === steps.length - 1) show(0, true);
+  else if (!demo.classList.contains('running')) show(active, true);
+  else playback(true);
 });
 
 const trigger = document.querySelector('.secondary');
@@ -55,7 +99,7 @@ function openDemo() {
 trigger.href = '#demo';
 document.querySelector('#close').addEventListener('click', () => demo.close());
 demo.addEventListener('close', () => {
-  clearTimeout(timer);
+  cancelAnimationFrame(frame);
   if (location.hash === '#demo') history.replaceState(null, '', location.pathname + location.search);
   trigger.focus({preventScroll: true});
 });

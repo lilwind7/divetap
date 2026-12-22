@@ -4,7 +4,9 @@
 
 **DiveTap** 让你在 Codex 会话里调用 OpenAI Skydive 操作 Mac 桌面。任务完成后，窗口自动切回 Codex。
 
-> 「点开预览里失败的检查项，把错误码带回来，结合刚改的代码定位问题。」
+> 「购物车满 99 元还要收 8 元运费。帮我复现、修好，再用原来的标签页验一遍。」
+
+[![模拟演示：Skydive 在购物车复现运费问题，Codex 修复后回原标签复测，合计从 107 元降到 99 元](docs/flow-zh.svg)](https://lilwind7.github.io/divetap/zh/#demo)
 
 [复用 Chrome 标签](docs/usage.md#reusing-browser-tabs) · [中断后取回结果](docs/verification.md) · [窗口切换](docs/usage.md#following-each-step)
 
@@ -49,8 +51,6 @@ make install
 先手动发一次文字任务。Skydive 本身的菜单需要英文，使用时请关闭语音并清空草稿。
 
 **如果 Skydive 已退出**，可以告诉 Codex「这一步允许你打开 Skydive」。工具参数 `launch: true` 或命令行的 `divetap run --launch` 会使用已运行的 ChatGPT 中可见的中文或英文侧栏。启动会切换前台，也可能短暂开启语音。默认只连接运行中的 Skydive。
-
-![本地验收流程示意图，使用示例数据](docs/flow.svg)
 
 **真实调用会展示并操作你的桌面，消耗 Skydive 额度。** 先收起敏感窗口，在旁观察并暂时让出键鼠。打开输入框时可能短暂启用语音。需要中止时点击 Skydive 的停止按钮，或在一秒内按两次 Esc。Codex 等待超时后，Skydive 可能还在工作。
 

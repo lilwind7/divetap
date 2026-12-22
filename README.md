@@ -4,7 +4,9 @@
 
 **DiveTap** is a local MCP server for OpenAI Skydive on macOS. Ask in Codex, watch the desktop task run, then return automatically to the same chat with the result.
 
-> “Open the failing check in my preview. Bring back the error code and find the bug in this repo.”
+> “Our cart charges ¥8 shipping even when it hits the ¥99 free shipping threshold. Reproduce it, fix it and retest in the same tab.”
+
+[![Cart simulation. Skydive reproduces the shipping bug, Codex fixes it and a retest in the same tab shows ¥99 instead of ¥107.](docs/flow.svg)](https://lilwind7.github.io/divetap/#demo)
 
 [Reuse a Chrome tab](docs/usage.md#reusing-browser-tabs) · [Recover a result](docs/verification.md) · [Window switching](docs/usage.md#following-each-step)
 
@@ -49,8 +51,6 @@ Already mid-conversation? Ask Codex to use `~/.local/bin/divetap` from that thre
 Try a typed request manually first. Keep Skydive in English with voice off and no draft.
 
 **If Skydive is closed**, tell Codex it can open it for this step. The optional `launch: true` (`divetap run --launch`) uses the visible English or Simplified Chinese sidebar in the running ChatGPT app. It can briefly switch focus and start voice. The default requires Skydive to be running.
-
-![Illustration of the local build-check demo using sample data](docs/flow.svg)
 
 **Live tasks use your real desktop and allowance.** Hide private windows, stay present and leave the mouse and keyboard free. Opening the composer can briefly enable voice. Stop in Skydive or press Esc twice within a second. A timeout in Codex only stops waiting.
 

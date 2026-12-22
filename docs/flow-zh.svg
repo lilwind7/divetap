@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="490" viewBox="0 0 1120 490" role="img" aria-labelledby="title desc">
+  <title id="title">用 DiveTap 复现并修复满额包邮问题</title>
+  <desc id="desc">模拟购物车。Codex 修复包邮条件后，Skydive 回到原标签页复测。两袋咖啡合计从 107 元降到 99 元。</desc>
+  <defs>
+    <linearGradient id="night" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#050914"/><stop offset=".67" stop-color="#0a1431"/><stop offset="1" stop-color="#133d74"/>
+    </linearGradient>
+    <linearGradient id="halo"><stop stop-color="#4695ff"/><stop offset="1" stop-color="#40eaff"/></linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#abbfff" opacity=".14"/>
+    </pattern>
+    <style>
+text{font:500 22px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#cedef6}
+      .mono{font:21px ui-monospace,Consolas,monospace}
+      .title{font-size:24px;font-weight:650;fill:#f8faff}
+      .note{font-size:18px;fill:#97dfff}
+      .good{fill:#83ebcf}
+      .bad{fill:#ffabae}
+      .old,.pointer,.single{opacity:0}
+      @media (prefers-reduced-motion:no-preference){
+        .old{animation:before 10s infinite}
+        .new{animation:after 10s infinite}
+        .pointer{animation:click 10s infinite}
+        .single{animation:one 10s infinite}
+        .double{animation:two 10s infinite}
+        .change{animation:fix 10s infinite}
+      }
+      @keyframes one{0%,28%,52%,100%{opacity:0}31%,50%{opacity:1}}
+      @keyframes two{0%,28%,52%,100%{opacity:1}31%,50%{opacity:0}}
+      @keyframes before{0%,51%,100%{opacity:1}55%,96%{opacity:0}}
+      @keyframes after{0%,51%,100%{opacity:0}55%,96%{opacity:1}}
+      @keyframes click{0%,32%,62%,100%{opacity:0;transform:translate(-120px,78px)}42%,53%{opacity:1;transform:none}50%{transform:translate(3px,4px)}}
+      @keyframes fix{0%,15%,100%{opacity:.15}25%,96%{opacity:1}}
+    </style>
+  </defs>
+  <rect width="1120" height="490" rx="24" fill="url(#night)"/>
+  <rect width="1120" height="490" rx="24" fill="url(#dots)"/>
+  <g fill="none" stroke="url(#halo)" transform="rotate(-18 560 245)">
+    <ellipse cx="560" cy="245" rx="554" ry="181" opacity=".35"/>
+    <ellipse cx="560" cy="245" rx="576" ry="188" opacity=".2"/>
+  </g>
+  <text class="title" x="52" y="66">满 99 元包邮，怎么还要付 107 元？</text>
+  <text class="note" x="1068" y="65" text-anchor="end">▶  体验演示</text>
+  <g fill="#0c162c" stroke="#344f77" stroke-width="1.5">
+    <rect x="46" y="106" width="462" height="345" rx="20"/>
+    <rect x="585" y="106" width="489" height="345" rx="20"/>
+    <path d="M47 167h460M586 167h487M612 266h435M612 370h435"/>
+  </g>
+  <circle cx="77" cy="137" r="5" fill="#8bdaff"/>
+  <text x="98" y="145" class="title">Codex</text>
+  <text x="74" y="213">包邮规则漏掉了刚好满 99 元的订单。</text>
+  <rect x="74" y="238" width="406" height="118" rx="12" fill="#070e1c"/>
+  <text class="note" x="93" y="266">shipping.ts</text>
+  <text class="mono bad" x="92" y="304">− subtotal &gt; 99 ? 0 : 8</text>
+  <text class="mono good change" x="92" y="337">+ subtotal &gt;= 99 ? 0 : 8</text>
+  <text class="old" x="75" y="413">回到原标签页复测…</text>
+  <text class="good new" x="75" y="413">✓ 同样两袋咖啡，少付 8 元。</text>
+  <g fill="none" stroke="url(#halo)" stroke-width="3" stroke-linecap="round">
+    <path d="M524 251h44l-9-9m9 9-9 9"/>
+    <path d="M568 300h-44l9-9m-9 9 9 9"/>
+  </g>
+  <circle cx="616" cy="137" r="5" fill="#8bdaff"/>
+  <text class="title" x="636" y="145">Skydive · Chrome</text>
+  <text class="note" x="1047" y="144" text-anchor="end">购物车</text>
+  <text class="title" x="612" y="209">日晒咖啡豆</text>
+  <text class="note" x="612" y="242">200 g · ¥49.50</text>
+  <rect x="903" y="195" width="144" height="46" rx="11" fill="#142744"/>
+  <rect x="1001" y="195" width="46" height="46" rx="11" fill="#97dfff"/>
+  <text x="918" y="226">−</text>
+  <text class="double" x="966" y="226">2</text>
+  <text class="single" x="966" y="226">1</text>
+  <path d="M1015 218h18m-9-9v18" stroke="#051025" stroke-width="3" stroke-linecap="round"/>
+  <text x="612" y="307">商品小计</text><text class="double" x="1047" y="307" text-anchor="end">¥99</text>
+  <text class="single" x="1047" y="307" text-anchor="end">¥49.50</text>
+  <text x="612" y="348">运费</text><text class="title" x="612" y="418">合计</text>
+  <g text-anchor="end">
+    <g class="old">
+      <text class="bad" x="1047" y="348">¥8</text>
+      <text class="title double" x="1047" y="418">¥107</text>
+      <text class="title single" x="1047" y="418">¥57.50</text>
+    </g>
+    <g class="new">
+      <text class="good" x="1047" y="348">免运费</text>
+      <text class="title good" x="1047" y="418">¥99</text>
+    </g>
+  </g>
+  <g class="pointer">
+    <path d="M1023 224q-2-6 4-3l26 16q5 4-1 5l-12 2-5 11q-3 6-5-1Z" fill="#09245b" stroke="#fff" stroke-width="2"/>
+    <ellipse cx="1037" cy="238" rx="18" ry="6" transform="rotate(-26 1037 238)" fill="none" stroke="url(#halo)" stroke-width="3"/>
+  </g>
+</svg>
