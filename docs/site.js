@@ -1,35 +1,56 @@
 // This illustration never connects to a desktop or a service.
+const demo = document.querySelector('#demo');
 const play = document.querySelector('#play');
-const steps = [...document.querySelectorAll('[data-step]')];
-const panes = [...document.querySelectorAll('.pane')];
+const steps = [...demo.querySelectorAll('[data-step]')];
+const panes = [...demo.querySelectorAll('.pane')];
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const durations = [3600, 3800];
 let active = 0;
-let timer;
-function show(index, playing) {
+let remaining, started, timer;
+
+function playback(playing) {
   clearTimeout(timer);
+  const last = active === steps.length - 1;
+  const running = playing && !last;
+  demo.classList.toggle('paused', !playing);
+  if (playing) demo.classList.add('running');
+  play.classList.toggle('playing', running);
+  play.textContent = last ? play.dataset.replay : running ? play.dataset.pause : play.dataset.play;
+  if (!running) return;
+  started = performance.now();
+  timer = setTimeout(() => show(active + 1, true), remaining);
+}
+
+function show(index, playing) {
   active = index;
+  remaining = durations[index] || 0;
+  demo.style.setProperty('--duration', remaining + 'ms');
+  demo.classList.remove('running');
   steps.forEach((button, i) => {
     button.setAttribute('aria-pressed', String(i === index));
     panes[i].hidden = i !== index;
   });
-  const last = index === steps.length - 1;
-  const running = playing && !last;
-  play.classList.toggle('playing', running);
-  play.textContent = last ? play.dataset.replay : running ? play.dataset.pause : play.dataset.play;
-  if (running) timer = setTimeout(() => show(index + 1, true), 2350);
+  playback(playing);
 }
+
 steps.forEach((button, i) => button.addEventListener('click', () => show(i, false)));
 play.hidden = false;
 play.addEventListener('click', () => {
-  if (play.classList.contains('playing')) show(active, false);
-  else show(active === steps.length - 1 ? 0 : active, true);
+  if (play.classList.contains('playing')) {
+    remaining = Math.max(0, remaining - (performance.now() - started));
+    playback(false);
+  } else if (active === steps.length - 1) {
+    show(0, true);
+  } else {
+    playback(true);
+  }
 });
 
-const demo = document.querySelector('#demo');
 const trigger = document.querySelector('.secondary');
 function openDemo() {
   if (location.hash !== '#demo' || demo.open) return;
   demo.showModal();
-  show(0, !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  show(0, !reducedMotion.matches);
 }
 trigger.href = '#demo';
 document.querySelector('#close').addEventListener('click', () => demo.close());
