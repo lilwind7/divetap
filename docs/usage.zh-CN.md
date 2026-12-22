@@ -1,0 +1,47 @@
+# DiveTap 使用指南
+
+[安装](../README.zh-CN.md#安装) · [English](usage.md) · [命令行](usage.md#command-line) · [安全与隐私](../SECURITY.md)
+
+## 从一次修复开始
+
+> 用 `$divetap` 看看本地预览的购物车。两袋咖啡刚好 99 元，为什么还收运费？帮我修好，再回原标签页复测。只在预览里调整数量，不下单。
+
+[![购物车模拟演示。包邮条件修正后，两袋咖啡的合计从 107 元降到 99 元。](flow-zh.svg)](https://lilwind7.github.io/divetap/zh/#demo)
+
+[在线演示](https://lilwind7.github.io/divetap/zh/#demo)使用模拟数据，可以自己调整数量。实际使用时，先打开自己的测试页面。
+
+- **Skydive 负责桌面操作。** 在 Chrome 里按指定步骤复现，带回商品小计、运费和总额。
+- **Codex 负责改代码。** 每次桌面任务完成后，DiveTap 默认切回原来的 Codex 窗口，你能继续看 Codex 定位和修复问题。
+- **复测时沿用原标签页。** 有相应自动化权限时，即使页面在同一来源下跳转，Codex 也可以凭上一步的回执找到原标签页。[标签复用条件](usage.md#reusing-browser-tabs)
+
+## 安装后检查
+
+安装器会注册本地 MCP 服务，安装 [Codex 技能](../skills/divetap/SKILL.md)，并在 `~/.local/bin` 创建 Swift 命令行工具的链接。无需另配 API 密钥。新开一个 Codex 会话，先试这句，不消耗 Skydive 额度。
+
+> 请运行 `divetap_doctor`，再用 `divetap_demo` 做离线演示，确认中断后可以取回结果。
+
+已有会话也可以直接调用 `~/.local/bin/divetap`。若 `accessibility` 为 `false`，在「系统设置 → 隐私与安全性 → 辅助功能」里检查运行它的宿主。只给可信软件授权。Skydive 另有权限要求。
+
+## 第一次真机验证
+
+在 ChatGPT 中打开 Skydive，手动完成一次文字任务。使用英文控件，关闭语音，保持输入框为空。若 Skydive 已退出，可明确允许 Codex 在本步[打开它](usage.md#opening-a-stopped-skydive)。启动或打开输入框时可能短暂启用语音。
+
+**Skydive 可以看到并操作桌面，会消耗额度，也可能保留任务。** 请收起敏感窗口，在场观察，暂时让出键鼠。观察模式无法隔离桌面。不要交给它凭据、付款、外发消息、删除或修改权限等任务。
+
+> 用 `$divetap` 做一次真机验证，只操作 DiveTap Lab 测试窗口，核对结果后告诉我。
+
+也可以运行 `~/.local/bin/divetap demo --live`。本地测试板要求只点一次随机失败项并准确返回隐藏数字。这项自检与官网的购物车演示彼此独立。
+
+## 多轮任务和中断
+
+Codex 只交代当前步骤需要的信息。DiveTap 不读取整段对话，每步都要求 Skydive 根据当前请求和界面操作。切换目标时请说清楚，例如「现在查西区的 A-102 订单」。[多轮任务](usage.md#checking-a-follow-up)
+
+等待超时后，Skydive 可能还在操作。要中止，请点 Skydive 的停止按钮或在一秒内按两次 Esc。让 Codex 用原回执调用 `divetap_result` 查询进度，避免重复操作。
+
+`reported` 表示收到了回复，`verified` 只表示指定的本地检查通过。代码、文件和测试结果仍需 Codex 核对。[结果说明](usage.md#reading-the-outcome)
+
+## 更新和卸载
+
+更新源码并检查后运行 `make install`，再重新打开客户端。卸载时在源码目录运行 `make uninstall`，移除服务注册、技能和命令链接。
+
+DiveTap 依赖 macOS 辅助功能、Skydive 英文控件和单个兼容账号的本地任务库。应用更新可能影响兼容性。[排障](usage.md#setup-and-troubleshooting) · [安全与隐私](../SECURITY.md)

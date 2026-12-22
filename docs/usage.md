@@ -1,14 +1,16 @@
 # Using DiveTap
 
-[Quick start](../README.md) · [简体中文](../README.zh-CN.md) · [Design](design.md) · [Privacy](../SECURITY.md)
+[Quick start](../README.md#quick-start) · [简体中文](usage.zh-CN.md) · [Design](design.md) · [Privacy](../SECURITY.md)
 
 ## In Codex
 
 Use `$divetap` or mention Skydive in your request. Tell Codex what to do **after** the UI step.
 
-> Use Skydive to read the selected build’s error code in the visible test window. Search this repo for that code and explain what failed. Don’t click anything.
+> Use `$divetap` to check the cart in my local preview. Two bags of coffee cost ¥99, but the cart still charges shipping. Fix the bug and retest in the same Chrome tab. Only change quantities. Don’t place an order.
 
-> Use Skydive to switch the preview to its narrow layout. Check whether the save button is cut off. Use our existing CSS constraints to propose a fix.
+[![Simulated cart. Codex fixes the threshold and Skydive retests the same tab. The total drops from ¥107 to ¥99.](flow.svg)](https://lilwind7.github.io/divetap/#demo)
+
+The [interactive demo](https://lilwind7.github.io/divetap/#demo) uses sample data. To try this workflow on your Mac, open your own test page. Skydive checks the visible UI. Codex inspects the code, makes the change and asks Skydive to check again.
 
 The skill puts relevant facts in `context`. A short task is easier to verify. Do not paste a conversation transcript. If the target window could contain private data, prepare a separate test case first.
 
@@ -179,6 +181,12 @@ divetap run --act --app org.example.Preview --expect 'Mobile preview active' \
 Use `divetap run -` to read a single task line from stdin. `divetap result ID` fetches a receipt. CLI exit code 0 includes pending and reported calls, 1 indicates an error, and 2 indicates an unready doctor, an uncertain or failed check, or an input requirement. Always examine the JSON status.
 
 ## Setup and troubleshooting
+
+The [installer](../scripts/setup.sh) builds a Swift CLI, installs the [Codex skill](../skills/divetap/SKILL.md) and registers a local MCP server. No separate API key is required. In a new chat, ask Codex to run `divetap_doctor` and then `divetap_demo` with `live=false`. This checks recovery without spending Skydive allowance. In an existing chat, ask Codex to use `~/.local/bin/divetap` directly.
+
+**First live check** Live tasks use your desktop and allowance. Hide private windows and stay present. Opening the composer may briefly enable voice. Ask Codex to run the live demo once, limiting interaction to the DiveTap Lab window, or run `~/.local/bin/divetap demo --live`. This separate [verification exercise](verification.md) checks one click on a randomized failed build check and an exact answer.
+
+**Remove DiveTap** Run `make uninstall` from the checkout to remove the MCP registration, skill and CLI link. The installer preserves locally edited skills.
 
 The installer uses `$CODEX_HOME/skills/divetap` (default `~/.codex/skills/divetap`) for the skill and executable. It registers that executable by absolute path. Codex can normalize existing TOML defaults when adding or removing a server. Review changes if your configuration is version-controlled. The installer leaves unrelated server names in place. Re-run `make install` from a reviewed update to upgrade. Reopen the client after an upgrade.
 

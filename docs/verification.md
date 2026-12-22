@@ -17,7 +17,7 @@ The [test client](../scripts/check_codex.py) started an ephemeral Codex app-serv
 {"status":"verified","verified":true,"check":"new_static_label","wait_ms":6552,"clicks":1,"right_button":true,"same_id":true,"code_matches":true}
 ```
 
-The sum of the two instrumented calls was **7.086 seconds**. A separate CLI live demo verified one click and an exact random code in **10.54 seconds**. The README visual is an illustration with sample digits. These observations do not establish a median, a reliability rate or a speedup over another tool.
+The sum of the two instrumented calls was **7.086 seconds**. A separate CLI live demo verified one click and an exact random code in **10.54 seconds**. The [cart walkthrough](usage.md#in-codex) is a separate simulation. These observations do not establish a median, a reliability rate or a speedup over another tool.
 
 ## What failed along the way
 
