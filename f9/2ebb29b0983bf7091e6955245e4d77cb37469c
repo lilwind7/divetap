@@ -1,0 +1,25 @@
+docs/usage.zh-CN.md
+  s_d1e844fb336ba6::t_600f914a94ec75 1-47
+docs/verification.md
+  s_d1e844fb336ba6::t_fa7112040e8a87 20
+README.md
+  s_d1e844fb336ba6::t_a316f0bf8b54ae 3,5,7,37
+docs/usage.md
+  s_d1e844fb336ba6::t_c0ba4647188005 3,9,11-13,185-190
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f92ebb29b0983bf7091e6955245e4d77cb37469c",
+  "prompts": {},
+  "sessions": {
+    "s_d1e844fb336ba6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28808-c0eb-71a1-b352-0e456f7dc1f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "congjun <congjun@didiglobal.com>"
+    }
+  }
+}
