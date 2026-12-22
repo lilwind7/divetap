@@ -1,36 +1,29 @@
-# DiveTap
+[![DiveTap — Call Skydive. Stay in Codex.](docs/banner.png)](https://lilwind7.github.io/divetap/)
 
-**Use Skydive from the Codex conversation you’re already in.**
+[**Try the interactive demo**](https://lilwind7.github.io/divetap/#demo) · [Quick start](#quick-start) · [简体中文](README.zh-CN.md) · [Docs](docs/usage.md) · [MIT](LICENSE)
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [How it works](docs/design.md) · [Test results](docs/verification.md) · [MIT](LICENSE)
+**DiveTap** is a local MCP server for OpenAI Skydive on macOS. Ask in Codex, watch the desktop task run, then return automatically to the same chat with the result.
 
-![Illustrated replay of the DiveTap test board. A failed check opens in Skydive and its code returns to Codex.](docs/flow.svg)
+> “Open the failing check in my preview. Bring back the error code and find the bug in this repo.”
 
-> **You** “Use Skydive to open the failed check in the local preview. Bring the error code back here, find the cause in this repo and fix it.”
+[Reuse a Chrome tab](docs/usage.md#reusing-browser-tabs) · [Recover a result](docs/verification.md) · [Window switching](docs/usage.md#following-each-step)
 
-Codex knows what you just built. It sends one short instruction to [OpenAI Skydive](https://openai.com/index/meet-skydive/) on your Mac, gets the result as tool output and continues in the same thread. No copying between chats. DiveTap never opens your Codex history.
-
-**Watch each step, then come back to Codex.** Ask Codex to inspect a preview, fix the layout and check it again. After each inspection DiveTap brings your original Codex Desktop window back into view. You can follow the edits between checks. To keep the preview in front, say “stay on the work page after this step.” [How window switching works](docs/usage.md#following-each-step)
-
-**Keep working in the same Chrome tab.** Open an order, go back to the list, then inspect another order. With existing Automation access, Codex can use the previous receipt to find the same tab after its URL and title change, even in the background. If the tab closes or the site changes origin, the follow-up stops. [How browser reuse works](docs/usage.md#reusing-browser-tabs)
-
-In [one live Codex test](docs/verification.md), the first call returned a ticket in **534 ms**. The next call got the correct six-digit code in **6.552 s**. The test window recorded one click on the right row. The illustration above uses sample data.
-
-**Carry the right details into the next step.** If you switch from East to West, Codex should name West and the exact order ID in its next request. DiveTap catches common ambiguous follow-ups before dispatch. It asks Skydive to ignore earlier tasks and memory, use only this request and the current screen, and ask before acting if required details are missing or conflict. [How follow-ups work](docs/usage.md#checking-a-follow-up)
+Click **☆ Star** to save DiveTap for your next debugging session.
 
 ## Quick start
 
-Use a Mac running **macOS 26+**, [Skydive set up in ChatGPT](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), the [Codex CLI](https://developers.openai.com/codex/cli/) and Xcode 26 or compatible Command Line Tools. Try a typed request manually first. Keep Skydive in English with voice off and no draft.
+Use a Mac running **macOS 26+**, [Skydive set up in ChatGPT](https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac), the [Codex CLI](https://developers.openai.com/codex/cli/) and Xcode 26 or compatible Command Line Tools.
 
-**If Skydive is closed**, tell Codex it can open it for this step. The optional `launch: true` (`divetap run --launch`) uses the visible English or Simplified Chinese sidebar in the running ChatGPT app. It can briefly switch focus and start voice. The default requires Skydive to be running.
-
-**Paste this into Codex**, or install from source below.
+**Paste into Codex** to install and test offline.
 
 ```text
-Install https://github.com/lilwind7/divetap from source for my Codex account.
-Review scripts/setup.sh, run make install, then run ~/.local/bin/divetap doctor.
-Do not run a live task or change macOS permissions.
+Install DiveTap from GitHub (lilwind7/divetap) for my Codex account.
+Review scripts/setup.sh before running make install.
+Run only the doctor check and offline demo. Leave system permissions unchanged.
 ```
+
+<details>
+<summary>Manual installation and permissions</summary>
 
 ```sh
 git clone https://github.com/lilwind7/divetap.git
@@ -43,6 +36,8 @@ This builds one Swift executable, installs the [skill](skills/divetap/SKILL.md),
 
 If `accessibility` is false, review **System Settings → Privacy & Security → Accessibility** for the host running the tool. Grant access only to software you trust. The bridge does not need its own Screen Recording permission. Skydive has separate setup requirements.
 
+</details>
+
 **In a new Codex chat**, try this first. It uses no Skydive allowance.
 
 > Run `divetap_doctor`, then `divetap_demo` with `live=false`. Can you recover the simulated result without resending?
@@ -51,6 +46,12 @@ Already mid-conversation? Ask Codex to use `~/.local/bin/divetap` from that thre
 
 ## One real check
 
+Try a typed request manually first. Keep Skydive in English with voice off and no draft.
+
+**If Skydive is closed**, tell Codex it can open it for this step. The optional `launch: true` (`divetap run --launch`) uses the visible English or Simplified Chinese sidebar in the running ChatGPT app. It can briefly switch focus and start voice. The default requires Skydive to be running.
+
+![Illustration of the local build-check demo using sample data](docs/flow.svg)
+
 **Live tasks use your real desktop and allowance.** Hide private windows, stay present and leave the mouse and keyboard free. Opening the composer can briefly enable voice. Stop in Skydive or press Esc twice within a second. A timeout in Codex only stops waiting.
 
 > Use `$divetap` to run the live demo once. Only interact with the DiveTap Lab window. Check the result.
@@ -58,6 +59,8 @@ Already mid-conversation? Ask Codex to use `~/.local/bin/divetap` from that thre
 The lab randomizes which build check failed. Its code stays hidden until the correct button is clicked. The lab requires one correct click and an exact answer. From a terminal, run `~/.local/bin/divetap demo --live`. To try the recovery logic without Skydive or Codex, run `make demo` in the checkout.
 
 ## What stays in the thread
+
+**Carry the right details into the next step.** If you switch from East to West, Codex should name West and the exact order ID in its next request. DiveTap catches common ambiguous follow-ups before dispatch. It asks Skydive to ignore earlier tasks and memory, use only this request and the current screen, and ask before acting if required details are missing or conflict. [How follow-ups work](docs/usage.md#checking-a-follow-up)
 
 | You need | What DiveTap returns |
 | --- | --- |
