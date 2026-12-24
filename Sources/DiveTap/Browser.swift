@@ -15,6 +15,10 @@ struct BrowserSelection {
 }
 
 enum BrowserPicker {
+    static let referenceUnavailable = Problem(
+        "browser_reference_unavailable",
+        "No usable receipt in this chat. No task sent. Older MCP references cannot migrate. For an independently confirmed next step use the known current browser_url or exact browser_title without browser_from. Do not repeat the previous action or open a replacement."
+    )
     static let expired = Problem(
         "browser_tab_unavailable",
         "Cannot confirm the original Chrome tab in this client. No task sent. Resolve the current page with an exact selector. Do not open a replacement."

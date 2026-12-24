@@ -173,7 +173,7 @@ final class RunnerTests: XCTestCase {
         XCTAssertNotEqual(first["id"] as? String, second["id"] as? String)
         XCTAssertEqual(fake.count, 2)
         fake.reply = "OK changed"
-        let lookup = try runner.result(id: XCTUnwrap(second["id"] as? String), wait: 0)
+        let lookup = try runner.result(id: XCTUnwrap(second["id"] as? String), wait: 0, scopeHash: digest("chat-b"))
         XCTAssertEqual(lookup["code"] as? String, "store_changed")
     }
 

@@ -22,8 +22,8 @@ struct Request {
     let fingerprint: String
     let scopeHash: String
 
-    // Only automatic reuse is scoped. A deliberately supplied step key or
-    // random receipt ID remains usable after a restart or in another client.
+    // The CLI uses its process environment. MCP injects a separate, per-call
+    // identity from the host. Never inherit a parent shell's chat in MCP.
     private static let serverNonce = UUID().uuidString
     static var clientScope: String {
         let env = ProcessInfo.processInfo.environment

@@ -154,6 +154,14 @@ final class Ledger {
         if let key = request.key {
             let token = digest(key)
             guard let found = tickets.last(where: { $0.keyHash == token }) else { return nil }
+            // A collision must neither return another thread's result nor
+            // silently turn a possible retry into a second desktop action.
+            guard found.scopeHash == request.scopeHash else {
+                throw Problem(
+                    "key_unavailable",
+                    "This key is unavailable here. No task sent. Recover the original step in its own chat. Do not retry an uncertain action."
+                )
+            }
             guard found.inputHash == request.fingerprint else {
                 throw Problem(
                     "key_conflict",
@@ -169,7 +177,7 @@ final class Ledger {
     }
 
     func continuation(_ id: String, scope: String, confirmation: String? = nil) throws -> (ChromeTab, String?) {
-        guard let ticket = try? ticket(id), ticket.scopeHash == scope else { throw BrowserPicker.expired }
+        guard let ticket = try? ticket(id, scope: scope) else { throw BrowserPicker.referenceUnavailable }
         if let landing = ticket.landing {
             guard let tab = landing.tab else { throw BrowserPicker.expired }
             if landing.needsConfirmation || confirmation != nil {
@@ -181,17 +189,19 @@ final class Ledger {
         return (tab, nil)
     }
 
-    func ticket(_ id: String) throws -> Ticket {
-        guard let found = tickets.last(where: { $0.id == id }) else {
-            throw Problem("unknown_id", "No local DiveTap receipt with this ID exists within the last 24 hours.")
+    func ticket(_ id: String, scope: String) throws -> Ticket {
+        guard let found = tickets.last(where: { $0.id == id && $0.scopeHash == scope }) else {
+            throw Problem(
+                "unknown_id", "No matching receipt in this chat within 24 hours. Do not repeat the action.")
         }
         return found
     }
 
-    func ticket(key: String) throws -> Ticket {
+    func ticket(key: String, scope: String) throws -> Ticket {
         let token = digest(try Request.validKey(key))
-        guard let found = tickets.last(where: { $0.keyHash == token }) else {
-            throw Problem("unknown_key", "This step key has no receipt in the last 24 hours. No action was sent.")
+        guard let found = tickets.last(where: { $0.keyHash == token && $0.scopeHash == scope }) else {
+            throw Problem(
+                "unknown_key", "No matching step key in this chat within 24 hours. Do not repeat the action.")
         }
         return found
     }

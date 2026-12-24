@@ -25,7 +25,7 @@ Two earlier preflight attempts stopped before sending a task. One did not find t
 
 We extended the bounded cold-open check and now use the kernel process start time for independent checks. The process fix passed an isolated AppKit test and the live Codex run above. That original run used an already open composer. The [paired benchmark](benchmark.md) covers both a closed composer and a stopped app.
 
-Later offline changes tightened duplicate scoping, cancellation, key-based recovery and reply binding. We recovered the live receipt through a fresh Codex process using the installed binary without submitting the task again.
+Later offline changes tightened duplicate scoping, cancellation, key-based recovery and reply binding. Older versions allowed recovery from another client. Starting with 0.9, recovery requires the original thread or fallback scope.
 
 ## Reproduce it
 
@@ -39,6 +39,24 @@ python3 scripts/check_codex.py --live
 ```
 
 If the outcome is uncertain, inspect Skydive before another attempt. Click Stop or press Esc twice to interrupt it. The client prints status and timing without the random answer, receipt ID or profile path.
+
+## Check restart and disconnection
+
+Use `make reconnect-check` for a local two-thread check. It runs real temporary Codex app servers, a synthetic desktop and a private test ledger. The script resumes both threads in reverse order, refuses cross-thread access and exits the test MCP process after committing a step but before replying. A separate counter checks for duplicate submissions. The temporary Codex home contains only generated test threads. No model turn or Skydive task is requested.
+
+To include a trusted 0.8.0 checkout from local Git history, build the fixture against the old sources and pass it to the same test.
+
+```sh
+make .build/reconnect-fixture
+mkdir -p .build/legacy-check
+git archive v0.8.0 Sources/DiveTap | tar -x -C .build/legacy-check
+xcrun swiftc -parse-as-library -swift-version 5 -D LEGACY_RECEIPT \
+  $(find .build/legacy-check/Sources/DiveTap -name '*.swift' ! -name main.swift) \
+  scripts/reconnect_fixture.swift -o .build/legacy-check/seed
+python3 -B scripts/check_reconnect.py --legacy .build/legacy-check/seed
+```
+
+For a live check, build `make .build/browser-fixture` and start `python3 -B scripts/check_reconnect.py --live` in Codex Desktop. It spends **two real Skydive observations** on one disposable Chrome tab. Hide private material first. The harness stops its own app server between calls, switches away from the target, verifies that the second thread cannot get the first reply and checks the original tab after recovery.
 
 ## Check consecutive window returns
 

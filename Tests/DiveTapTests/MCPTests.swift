@@ -100,7 +100,9 @@ final class MCPTests: XCTestCase {
                 XCTAssertNil(props["expect_answer"])
             }
         }
-        XCTAssertThrowsError(try Tools.call("divetap_run", ["task": "Read", "launch": true], cancelled: { true })) {
+        XCTAssertThrowsError(
+            try Tools.call("divetap_run", ["task": "Read", "launch": true], cancelled: { true }, scope: "test")
+        ) {
             XCTAssertEqual(($0 as? Problem)?.code, "cancelled")
         }
     }

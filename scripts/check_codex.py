@@ -192,10 +192,14 @@ class Client:
             raise RuntimeError("Unexpected doctor or demo result")
         print(json.dumps({"ready": doctor["ready"], "offline": demo["steps"]}), flush=True)
         if receipt:
-            prior = call("divetap_result", {"id": receipt, "wait_seconds": 0})
-            if prior.get("id") != receipt or prior.get("receipt") != "matched" or not prior.get("verified"):
-                raise RuntimeError("Could not recover a verified receipt")
-            print("Recovered a previously verified receipt without dispatch.", flush=True)
+            try:
+                call("divetap_result", {"id": receipt, "wait_seconds": 0})
+            except RuntimeError as error:
+                if str(error) != "divetap_result failed: unknown_id":
+                    raise
+            else:
+                raise RuntimeError("A fresh thread unexpectedly retrieved a receipt")
+            print("Fresh thread denied receipt access.", flush=True)
         if live or roundtrip:
             if not doctor["ready"]:
                 raise RuntimeError("Run divetap doctor first")
@@ -210,7 +214,7 @@ def main():
     mode.add_argument("--live-roundtrip", action="store_true",
                       help="Use your screen and allowance for two steps in one Codex Desktop session")
     p.add_argument("--binary", default=ROOT / ".build/release/divetap", type=Path)
-    p.add_argument("--receipt", help="Retrieve an existing verified static-label receipt without disclosing its contents")
+    p.add_argument("--receipt", help="Check that a new thread cannot read a receipt from another thread")
     args = p.parse_args()
     binary = args.binary.expanduser().resolve(strict=True)
     with temporary_home() as home:

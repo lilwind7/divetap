@@ -311,7 +311,7 @@ final class BrowserTests: XCTestCase {
         XCTAssertEqual(result["browser_from"] as? String, id)
         let args: Object = ["task": "Read heading", "browser_from": id]
         XCTAssertThrowsError(try runner.run(Request(args, scope: "other-client"))) {
-            XCTAssertEqual($0 as? Problem, BrowserPicker.expired)
+            XCTAssertEqual($0 as? Problem, BrowserPicker.referenceUnavailable)
         }
         XCTAssertEqual(fake.count, 1)
         let next = try runner.run(Request(args))

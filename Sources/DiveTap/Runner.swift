@@ -100,20 +100,21 @@ struct Runner {
         return result
     }
 
-    func result(id: String, wait: Int) throws -> Object {
-        collect(try ledger.ticket(id), wait: wait, start: clockNow())
+    func result(id: String, wait: Int, scopeHash: String = digest(Request.clientScope)) throws -> Object {
+        collect(try ledger.ticket(id, scope: scopeHash), wait: wait, start: clockNow())
     }
 
-    func result(args: Object, defaultWait: Int) throws -> Object {
+    func result(args: Object, defaultWait: Int, scopeHash: String = digest(Request.clientScope)) throws -> Object {
         try args.allow(["id", "key", "wait_seconds"])
         guard (args["id"] == nil) != (args["key"] == nil) else {
             throw Problem.invalid("Provide either the receipt id or the original step key.")
         }
         let wait = try args.waitSeconds(default: defaultWait)
         if args["key"] != nil {
-            return collect(try ledger.ticket(key: args.string("key")), wait: wait, start: clockNow())
+            return collect(
+                try ledger.ticket(key: args.string("key"), scope: scopeHash), wait: wait, start: clockNow())
         }
-        return try result(id: args.string("id"), wait: wait)
+        return try result(id: args.string("id"), wait: wait, scopeHash: scopeHash)
     }
 
     private func checkCancellation() throws {
@@ -281,7 +282,9 @@ struct Runner {
             ticket.journey = nil
             try ledger.save(ticket)
         }
-        guard success, ticket.scopeHash == digest(Request.clientScope) else { return }
+        // All collection paths check ownership before lookup, sampling and
+        // focus return. Never compare against an ambient process identity here.
+        guard success else { return }
         if let landing = ticket.landing {
             data["browser_transition"] = landing.kind.rawValue
             guard landing.tab != nil else {

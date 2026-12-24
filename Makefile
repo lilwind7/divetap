@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: build test check install uninstall doctor demo codex-check window-check focus-check browser-check
+.PHONY: build test check reconnect-check install uninstall doctor demo codex-check window-check focus-check browser-check
 build:
 	swift build -c release
 
@@ -39,3 +39,10 @@ focus-check: build
 
 browser-check: .build/browser-fixture
 	python3 -B scripts/check_browser.py
+
+.build/reconnect-fixture: $(filter-out Sources/DiveTap/main.swift,$(wildcard Sources/DiveTap/*.swift)) scripts/reconnect_fixture.swift
+	mkdir -p .build
+	xcrun swiftc -parse-as-library -swift-version 5 $^ -o $@
+
+reconnect-check: .build/reconnect-fixture
+	python3 -B scripts/check_reconnect.py
