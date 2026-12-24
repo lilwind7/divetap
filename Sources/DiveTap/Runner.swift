@@ -14,7 +14,7 @@ struct Runner {
     var restore: (CodexWindow, Double) -> String = { $0.restore(since: $1) }
 
     static func live(
-        for request: Request? = nil, demo: Bool = false, desktop: MacDesktop = MacDesktop(),
+        for request: Request? = nil, demo: Bool = false, desktop: MacDesktop = MacDesktop(), fromMCP: Bool = false,
         interrupted: @escaping () -> Bool = { false }
     ) throws -> Runner {
         let ledger = try Ledger()
@@ -26,7 +26,8 @@ struct Runner {
             if let id = request.browser?.from {
                 _ = try ledger.chromeTab(id, scope: request.scopeHash)
             }
-            target = CodexWindow.capture(request.returnToCodex, workApp: request.focusApp ?? request.check?.bundle)
+            target = CodexWindow.capture(
+                request.returnToCodex, workApp: request.focusApp ?? request.check?.bundle, fromMCP: fromMCP)
             if request.launch { try HostLauncher.openIfNeeded(cancelled: interrupted) }
         }
         return Runner(
@@ -58,6 +59,11 @@ struct Runner {
         if request.returnToCodex != false { ticket.returnTarget = returnTarget }
         if ticket.returnTarget != nil, let pid = selection?.app?.processIdentifier {
             ticket.returnTarget?.work = .init(pid: pid, launch: try MacDesktop().startTime(pid))
+            if ticket.returnTarget?.pid == pid, ticket.returnTarget?.chromeOrigin != nil,
+                case .selected(let tab) = selection?.chrome
+            {
+                ticket.returnTarget?.workTabHash = tab.idHash
+            }
         }
         var committed = false
         do {
@@ -243,6 +249,12 @@ struct Runner {
                         let row = ticket.row, (try? source.latest()) == row
                     {
                         ticket.chromeTab = initial.completed()
+                        if let tab = ticket.chromeTab, let target = ticket.returnTarget,
+                            target.chromeOrigin != nil, target.pid == tab.process.pid,
+                            target.launch == tab.process.launch
+                        {
+                            ticket.returnTarget?.workTabHash = tab.idHash
+                        }
                     }
                 }
             }

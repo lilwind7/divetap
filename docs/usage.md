@@ -23,7 +23,7 @@ The skill puts relevant facts in `context`. A short task is easier to verify. Do
 
 ### Following each step
 
-In Codex Desktop, each fresh `divetap_run` can make its own trip out and back. Watch the desktop action, follow Codex's progress in the original window, then watch the next action. An agent can use the same `focus_app` with a **new key** for the next step. For example, after a code change it could send the following request.
+In Codex Desktop, each fresh `divetap_run` can make its own trip out and back. Each step remembers the foreground window before switching apps. Start in Codex and you return there. Start in another app and you return to that window. The reply always goes to the calling chat. An agent can use the same `focus_app` with a **new key** for the next step. For example, after a code change it could send the following request.
 
 ```json
 {
@@ -34,10 +34,10 @@ In Codex Desktop, each fresh `divetap_run` can make its own trip out and back. W
 ```
 
 - `focus_app` (CLI `--focus-app ID`) brings an already running app to the front before sending. Use a known bundle ID. When set, a missing, hidden or ambiguous app prevents dispatch. Browser selection is described below. This option cannot restrict Skydive's access.
-- Omit `return_to_codex` for automatic return when Codex Desktop is in front or identified as the caller. Use `false` (CLI `--stay`) to leave the work page in view for that step, or `true` (`--return-to-codex`) to request a return from another client. DiveTap never launches Codex. Neither option is included in the Skydive prompt.
+- Omit `return_to_codex` for automatic return in MCP and in CLI calls from Codex Desktop. The legacy option name now refers to the starting window. Use `false` (CLI `--stay`) to leave the work page in view for that step, or `true` (`--return-to-codex`) to request a return from another client. DiveTap never launches Codex. Neither option is included in the Skydive prompt.
 - The return waits for a matching completed reply and any local label check. It also works for a question or blocker. An open MCP server watches a pending step for up to two minutes while idle. A CLI that exited after `--wait 0` leaves completion to the next `result` call. Keep the normal result check to get the answer in either case.
 - `focus` is optional. `pending` means the return is armed. `restored` or `already_front` records what happened on completion. Reading that receipt again cannot repeat the switch. A switch does not prove the task succeeded. Always check `status` and `verified`.
-- A changed or minimized Codex window, a different foreground app when the work process is known, cancellation, an uncertain outcome, a newer task or an expired receipt can suppress the return. The bridge identifies a window, so it cannot undo a manual chat or tab change inside it.
+- A changed, hidden or minimized starting window, a different foreground app when the work process is known, cancellation, an uncertain outcome, a newer task or an expired receipt can suppress the return. With existing Chrome Automation access, DiveTap can reselect the original Chrome tab when the known work tab is still active. A manual switch to a third tab wins. It never navigates back through history. Other apps support window return only.
 
 ### Reusing browser tabs
 

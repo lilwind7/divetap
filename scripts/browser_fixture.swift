@@ -58,7 +58,12 @@ enum BrowserFixture {
         }
         guard ["check", "follow", "hide"].contains(args[1]) else { throw BrowserPicker.unavailable }
         let start = Date().timeIntervalSince1970
-        let origin = CodexWindow.capture(nil)
+        // The harness launched Chrome *before* this process. Restore its
+        // signed Codex host explicitly after manipulating the disposable PID.
+        var origin = CodexWindow.host().flatMap { CodexWindow.identify($0)?.0 }
+        if let launch = try? MacDesktop().startTime(pid) {
+            origin?.work = .init(pid: pid, launch: launch)
+        }
         func select(_ target: BrowserTarget?, strict: Bool = true, ax: Bool = false) throws -> BrowserSelection {
             let intent = BrowserIntent(bundle: BrowserIntent.chrome, target: target, required: strict)
             return try BrowserPicker.select(intent, in: app, accessibilityOnly: ax)
@@ -181,6 +186,33 @@ enum BrowserFixture {
                 try selected.confirm()
                 throw Problem("stale_selection_accepted", "")
             } catch let error as Problem where error == BrowserPicker.windowChanged {}
+            _ = try select(address)
+            guard let reading = CodexWindow.capture(nil, fromMCP: true) else {
+                throw Problem("no_chrome_origin", "")
+            }
+            try require(reading.pid == pid && reading.chromeOrigin != nil, "wrong_chrome_origin")
+            try require(reading.chromeOrigin == chrome.position(), "wrong_starting_position")
+            for path in ["/left", "/right"] {
+                var destination = reading
+                let work = try select(.url(base + path))
+                guard case .selected(let tab) = work.chrome else { throw BrowserPicker.missing }
+                destination.work = tab.process
+                destination.workTabHash = tab.idHash
+                let saved = try JSONEncoder().encode(destination)
+                try require(!String(decoding: saved, as: UTF8.self).contains(base), "url_persisted")
+                let restored = try JSONDecoder().decode(CodexWindow.self, from: saved)
+                try require(restored.restore(since: start) == "restored", "chrome_return_failed")
+                try require(until(1) { current() == base + "/target" }, "wrong_return_tab")
+            }
+            var abandoned = reading
+            guard case .selected(let work) = try select(.url(base + "/left")).chrome else {
+                throw BrowserPicker.missing
+            }
+            abandoned.work = work.process
+            abandoned.workTabHash = work.idHash
+            _ = try select(.url(base + "/right"))
+            try require(abandoned.restore(since: start) == "window_changed", "stole_focus")
+            try require(current() == base + "/right", "stole_tab")
             _ = try select(address)
         }
         let reused = try select(.url(base + "/missing"), strict: false)

@@ -2,7 +2,7 @@
 
 [**▶ Try the demo**](https://lilwind7.github.io/skydive-mcp/#demo) · [Quick start](#quick-start) · [User guide](docs/usage.md) · [简体中文](README.zh-CN.md)
 
-**DiveTap** runs a local Skydive MCP server on your Mac. Give OpenAI Skydive a desktop task from Codex and get the result back in the same chat.
+**DiveTap** runs a local Skydive MCP server on your Mac. Give OpenAI Skydive a desktop task from Codex and get the result in the same chat. DiveTap returns you to the window you were using.
 
 > `$divetap` Our test cart still charges shipping at ¥99. Reproduce it, fix it and retest in the same Chrome tab.
 

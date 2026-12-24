@@ -18,6 +18,10 @@ struct CodexWindow: Codable, Equatable {
     let launch: UInt64
     let number: UInt32
     var work: WorkProcess?
+    // Absent on old receipts, which may only return to signed Codex.
+    var external: Bool?
+    var chromeOrigin: ChromePosition?
+    var workTabHash: String?
 }
 
 /// No user prose or answers are stored here. The app itself can retain both.

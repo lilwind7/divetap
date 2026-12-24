@@ -1,6 +1,13 @@
 import AppKit
 import ApplicationServices
 
+/// Chrome's native IDs survive tab reordering. Returning to a reading tab
+/// requires neither its URL nor its title.
+struct ChromePosition: Codable, Equatable {
+    let window: String
+    let tab: String
+}
+
 /// Chrome tab IDs survive navigation and reordering, but may be recycled
 /// after a browser restart. Bind the ID to the process generation and origin.
 struct ChromeTab: Codable, Equatable {
@@ -145,6 +152,66 @@ struct ChromeTabs {
         let tabIndex: Int?
         var binding: (id: String, rule: ChromeGuard)?
         var start: ChromeStart?
+    }
+
+    private func activeID(_ window: Descriptor) throws -> String {
+        let active = try property("acTa", of: window)
+        guard let id = try get("ID  ", of: active).stringValue, !id.isEmpty else { throw BrowserPicker.unreadable }
+        return digest(id)
+    }
+
+    func position() throws -> ChromePosition {
+        let first = try specifier("cwin", by: "indx", value: Descriptor(int32: 1))
+        let id = try get("ID  ", of: first)
+        guard let raw = id.stringValue, !raw.isEmpty else { throw BrowserPicker.unreadable }
+        let window = try specifier("cwin", by: "ID  ", value: id)
+        guard try usable(window) else { throw BrowserPicker.windowChanged }
+        let tab = try activeID(window)
+        guard try get("pidx", of: window).int32Value == 1, try activeID(window) == tab else {
+            throw BrowserPicker.tabChanged
+        }
+        return ChromePosition(window: digest(raw), tab: tab)
+    }
+
+    // Return only from the known work tab. A manual switch to a third tab
+    // wins. Never navigate or use a substitute, even at the same address.
+    func restore(_ origin: ChromePosition, from workTab: String) throws -> Bool {
+        let current = try position()
+        if current == origin { return false }
+        guard current.tab == workTab else { throw BrowserPicker.tabChanged }
+        let windows = try get("ID  ", of: all("cwin"))
+        guard windows.descriptorType == typeAEList, windows.numberOfItems > 0 else {
+            throw BrowserPicker.windowChanged
+        }
+        for i in 1...windows.numberOfItems {
+            guard let id = windows.atIndex(i), let raw = id.stringValue, digest(raw) == origin.window else {
+                continue
+            }
+            let window = try specifier("cwin", by: "ID  ", value: id)
+            guard try usable(window) else { throw BrowserPicker.windowChanged }
+            if current.window == origin.window {
+                let ids = try get("ID  ", of: all("CrTb", in: window))
+                guard ids.descriptorType == typeAEList, ids.numberOfItems > 0,
+                    let index = (1...ids.numberOfItems).first(where: {
+                        ids.atIndex($0)?.stringValue.map(digest) == origin.tab
+                    })
+                else { throw BrowserPicker.tabChanged }
+                let tab = try specifier("CrTb", by: "indx", value: Descriptor(int32: Int32(index)), in: window)
+                guard try position() == current, try get("ID  ", of: tab).stringValue.map(digest) == origin.tab
+                else { throw BrowserPicker.tabChanged }
+                try setIndex(.tab, index, of: window)
+            } else {
+                guard try activeID(window) == origin.tab, try position() == current else {
+                    throw BrowserPicker.windowChanged
+                }
+                try setIndex(.window, 1, of: window)
+            }
+            guard try until(0.3, condition: { try position() == origin }) else {
+                throw BrowserPicker.selectionFailed
+            }
+            return true
+        }
+        throw BrowserPicker.windowChanged
     }
 
     fileprivate func activeTab(_ process: CodexWindow.WorkProcess) throws -> (ChromeTab, String)? {

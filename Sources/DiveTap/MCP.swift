@@ -63,7 +63,7 @@ enum Tools {
                     "return_to_codex": [
                         "type": "boolean",
                         "description":
-                            "Return to the original Codex window after completion. Automatic in Codex Desktop. Set false to stay on the work page.",
+                            "Return to the window in front at the start of this step, including apps outside Codex. Automatic by default. Set false to stay on the work page.",
                     ],
                     "focus_app": string(
                         "Known bundle ID of the user's running work app. Bring it forward before this step, including on follow-ups after returning to Codex. Never guess."
@@ -113,7 +113,7 @@ enum Tools {
         case "divetap_run":
             let request = try Request(args)
             guard !cancelled() else { throw Problem("cancelled", "Client cancelled before dispatch.") }
-            let runner = try Runner.live(for: request, desktop: desktop, interrupted: cancelled)
+            let runner = try Runner.live(for: request, desktop: desktop, fromMCP: true, interrupted: cancelled)
             let result = try runner.run(request)
             if result["focus"] as? String == "pending", result["reused"] == nil,
                 let ticket = runner.ledger.tickets.last, ticket.id == result["id"] as? String

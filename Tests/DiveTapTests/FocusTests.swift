@@ -99,6 +99,41 @@ final class FocusTests: XCTestCase {
         XCTAssertEqual(fake.count, 1)
     }
 
+    func testMixedOriginsUseOnlyTheWindowSavedForEachStep() throws {
+        fake.mode = "done"
+        _ = try runner.run(step("codex"))
+        var external = CodexWindow(pid: 31, launch: 8, number: 17)
+        external.external = true
+        external.chromeOrigin = ChromePosition(window: digest("window"), tab: digest("tab"))
+        runner.returnTarget = external
+        let advance = fake.afterCommit
+        fake.afterCommit = { [unowned self] in
+            try advance()
+            self.fake.mode = "active"
+        }
+        let id = try XCTUnwrap(try runner.run(step("other"))["id"] as? String)
+        fake.afterCommit = advance
+        runner = nil
+        runner = Runner(
+            ledger: try Ledger(root: dir), source: fake, desktop: fake, returnTarget: window, restore: record)
+        fake.mode = "done"
+        let result = try runner.result(id: id, wait: 0)
+        XCTAssertEqual(result["focus"] as? String, "restored")
+        XCTAssertNil(runner.ledger.tickets.last?.returnTarget)
+        _ = try runner.result(id: id, wait: 0)
+        _ = try runner.run(step("codex-again"))
+        XCTAssertEqual(restored, [window, external, window])
+        XCTAssertEqual(fake.count, 3)
+    }
+
+    func testLegacyReceiptsRemainCodexOnly() throws {
+        let old = Data(#"{"pid":10,"launch":1,"number":20}"#.utf8)
+        let decoded = try JSONDecoder().decode(CodexWindow.self, from: old)
+        XCTAssertEqual(decoded, window)
+        XCTAssertNil(decoded.external)
+        XCTAssertNil(decoded.chromeOrigin)
+    }
+
     func testDelayedRecordPreservesReturnTargetAcrossPollsWithoutResubmitting() throws {
         fake.mode = "absent"
         let request = try step("delayed")

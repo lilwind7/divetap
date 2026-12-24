@@ -2,7 +2,7 @@
 
 [**▶ 体验演示**](https://lilwind7.github.io/skydive-mcp/zh/#demo) · [安装](#安装) · [使用指南](docs/usage.zh-CN.md) · [English](README.md)
 
-**DiveTap** 是运行在 Mac 上的本地 Skydive MCP 服务。在 Codex 里让 OpenAI Skydive 操作桌面，每步完成后自动带着结果切回原会话。
+**DiveTap** 是运行在 Mac 上的本地 Skydive MCP 服务。在 Codex 里让 OpenAI Skydive 操作桌面，结果回到对话，窗口切回你刚才看的地方。
 
 > `$divetap` 本地预览里，购物车满 99 元还收运费。帮我复现、修好，再回到原来的 Chrome 标签页验一遍。
 

@@ -12,9 +12,18 @@ final class WindowTests: XCTestCase {
         }
         let checkFocus = ProcessInfo.processInfo.environment["DIVETAP_TEST_FOCUS"] == "1"
         var origin: CodexWindow?
+        let started = Date().timeIntervalSince1970
+        var previous: CodexWindow?
+        defer { _ = previous?.restore(since: started) }
         if checkFocus {
+            let host = try XCTUnwrap(CodexWindow.host())
+            let (signed, root, window) = try XCTUnwrap(CodexWindow.identify(host))
+            if !root.flag("Frontmost") {
+                previous = try XCTUnwrap(CodexWindow.capture(true, workApp: OfficialApp.hostID))
+                XCTAssertTrue(bringForward(host, root: root, window: window))
+            }
             origin = try XCTUnwrap(CodexWindow.capture(nil))
-            XCTAssertTrue(AXUIElementCreateApplication(try XCTUnwrap(origin).pid).flag("Frontmost"))
+            XCTAssertEqual(origin, signed)
         }
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let contents = dir.appendingPathComponent("Board.app/Contents")
@@ -64,10 +73,16 @@ final class WindowTests: XCTestCase {
         XCTAssertTrue(host.verify(evidence))
         if let origin {
             let codex = AXUIElementCreateApplication(origin.pid)
-            XCTAssertTrue(app.flag("Frontmost"))
-            let fromBoard = try XCTUnwrap(CodexWindow.capture(true, workApp: bundle))
-            XCTAssertEqual(fromBoard.number, origin.number)
-            XCTAssertEqual(fromBoard.work?.pid, child.processIdentifier)
+            // An accessory app can finish drawing without gaining focus.
+            // Establish the starting condition before testing the snapshot.
+            XCTAssertEqual(try host.showWorkApp(bundle).processIdentifier, child.processIdentifier)
+            XCTAssertTrue(until(1) { app.flag("Frontmost") })
+            let board = try XCTUnwrap(CodexWindow.capture(nil, workApp: OfficialApp.hostID, fromMCP: true))
+            XCTAssertEqual(board.pid, child.processIdentifier)
+            XCTAssertEqual(board.external, true)
+            XCTAssertNil(CodexWindow.capture(false, fromMCP: true))
+            var fromBoard = origin
+            fromBoard.work = .init(pid: child.processIdentifier, launch: board.launch)
             let other = CodexWindow(pid: origin.pid, launch: origin.launch, number: origin.number &+ 1)
             XCTAssertEqual(other.restore(since: start), "window_changed")
             XCTAssertFalse(codex.flag("Frontmost"))
@@ -75,6 +90,11 @@ final class WindowTests: XCTestCase {
             stale.work = .init(pid: child.processIdentifier, launch: 0)
             XCTAssertEqual(stale.restore(since: start), "foreground_changed")
             XCTAssertFalse(codex.flag("Frontmost"))
+            XCTAssertEqual(fromBoard.restore(since: start), "restored")
+            XCTAssertTrue(codex.flag("Frontmost"))
+            let stored = try JSONDecoder().decode(CodexWindow.self, from: JSONEncoder().encode(board))
+            XCTAssertEqual(stored.restore(since: start), "restored")
+            XCTAssertTrue(app.flag("Frontmost"))
             XCTAssertEqual(fromBoard.restore(since: start), "restored")
             XCTAssertTrue(codex.flag("Frontmost"))
             let again = Date().timeIntervalSince1970

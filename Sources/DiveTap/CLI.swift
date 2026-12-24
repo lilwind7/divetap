@@ -24,7 +24,7 @@ enum CLI {
         --reuse-browser      Check the named or default browser for an existing window
         --no-browser-reuse   Skip browser selection for an explicitly separate window or tab
         --stay               Leave the work window in front when the task finishes
-        --return-to-codex    Return to an open Codex window (automatic in Codex Desktop)
+        --return-to-codex    Return to the window in front at dispatch (automatic for MCP)
         --fields name,code   Require exactly these string fields
         --expect-answer TEXT Compare a plain answer locally without sending the expected value
         --key identifier     Reuse one step for 24 hours (implicit deduplication 90s)

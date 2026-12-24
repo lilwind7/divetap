@@ -8,9 +8,8 @@ extension CodexWindow {
         option ?? (foreground || desktop)
     }
 
-    // The work app may already be in front by the time Codex calls the tool.
-    // The environment is only a hint. The actual target must still pass signing
-    // and window identity checks, including when the caller explicitly opts in.
+    // A desktop caller enables automatic return for CLI calls. It never
+    // selects the destination. Only the foreground window can do that.
     private static func calledByDesktop(_ host: NSRunningApplication) -> Bool {
         if ProcessInfo.processInfo.environment["CODEX_INTERNAL_ORIGINATOR_OVERRIDE"] == "Codex Desktop" {
             return true
@@ -33,7 +32,7 @@ extension CodexWindow {
             && session["kCGSSessionOnConsoleKey"] as? Bool != false
     }
 
-    private static func host() -> NSRunningApplication? {
+    static func host() -> NSRunningApplication? {
         _ = RunLoop.current.run(mode: .default, before: Date())
         let apps = NSRunningApplication.runningApplications(withBundleIdentifier: OfficialApp.hostID)
         guard apps.count == 1, let app = apps.first, !app.isTerminated, !app.isHidden else { return nil }
@@ -42,9 +41,11 @@ extension CodexWindow {
 
     // AX has no public window-number property on the Codex host. Correlate
     // geometry with its own normal windows. Ambiguous matches fail closed.
-    private static func identify(_ app: NSRunningApplication) -> (CodexWindow, AX, AX)? {
+    static func identify(_ app: NSRunningApplication) -> (CodexWindow, AX, AX)? {
         let pid = app.processIdentifier
-        guard AXIsProcessTrusted(), unlocked(), (try? OfficialApp.verify(app, host: true)) != nil,
+        guard AXIsProcessTrusted(), unlocked(), !app.isTerminated, !app.isHidden,
+            let bundle = app.bundleIdentifier, bundle != OfficialApp.bundleID,
+            bundle != OfficialApp.hostID || (try? OfficialApp.verify(app, host: true)) != nil,
             let start = try? MacDesktop().startTime(pid)
         else { return nil }
         let root = AXUIElementCreateApplication(pid)
@@ -74,23 +75,46 @@ extension CodexWindow {
         return (CodexWindow(pid: pid, launch: start, number: number), root, window)
     }
 
-    static func capture(_ option: Bool?, workApp: String? = nil) -> CodexWindow? {
-        guard option != false, let app = host(),
-            requested(option, foreground: app.isActive, desktop: calledByDesktop(app)),
-            var target = identify(app)?.0
+    static func capture(_ option: Bool?, workApp: String? = nil, fromMCP: Bool = false) -> CodexWindow? {
+        guard option != false, AXIsProcessTrusted(), unlocked() else { return nil }
+        _ = RunLoop.current.run(mode: .default, before: Date())
+        // Wait briefly for NSWorkspace after a switch, then independently
+        // verify the active process through Accessibility before using it.
+        var front: NSRunningApplication?
+        guard
+            until(
+                0.12,
+                condition: {
+                    guard let candidate = NSWorkspace.shared.frontmostApplication else { return false }
+                    let root = AXUIElementCreateApplication(candidate.processIdentifier)
+                    AXUIElementSetMessagingTimeout(root, 0.1)
+                    guard root.flag("Frontmost") else { return false }
+                    front = candidate
+                    return true
+                }), let app = front
         else { return nil }
-        let work: NSRunningApplication?
+        let isCodex = app.bundleIdentifier == OfficialApp.hostID
+        guard
+            requested(
+                option, foreground: isCodex, desktop: fromMCP || isCodex || host().map(calledByDesktop) == true),
+            let (original, root, _) = identify(app), root.flag("Frontmost")
+        else { return nil }
+        var target = original
+        if !isCodex {
+            target.external = true
+            if let chrome = ChromeTabs(app) {
+                target.chromeOrigin = try? chrome.position()
+            }
+        }
         if let workApp {
             let apps = NSRunningApplication.runningApplications(withBundleIdentifier: workApp)
-            work = apps.count == 1 ? apps.first : nil
-        } else {
-            work = NSWorkspace.shared.frontmostApplication
+            if apps.count == 1, let work = apps.first, work.bundleIdentifier != OfficialApp.bundleID,
+                let start = try? MacDesktop().startTime(work.processIdentifier)
+            {
+                target.work = WorkProcess(pid: work.processIdentifier, launch: start)
+            }
         }
-        if let work, work.processIdentifier != target.pid, work.bundleIdentifier != OfficialApp.bundleID,
-            let start = try? MacDesktop().startTime(work.processIdentifier)
-        {
-            target.work = WorkProcess(pid: work.processIdentifier, launch: start)
-        }
+        guard root.flag("Frontmost") else { return nil }
         return target
     }
 
@@ -98,7 +122,7 @@ extension CodexWindow {
     // Keep the return armed while the known work process or Skydive is in
     // front. Leave another foreground app alone if the user switched away.
     private func stillOnTask() -> Bool {
-        guard let work else { return true }
+        guard let work else { return external != true || (try? OfficialApp.running())?.isActive == true }
         func inFront(_ pid: pid_t) -> Bool {
             let root = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(root, 0.2)
@@ -110,12 +134,24 @@ extension CodexWindow {
     }
 
     func restore(since created: Double) -> String {
-        guard let app = Self.host(), app.processIdentifier == pid,
-            let (current, root, window) = Self.identify(app), current.launch == launch, current.number == number
-        else { return "window_changed" }
-        if root.flag("Frontmost") { return "already_front" }
         let age = Date().timeIntervalSince1970 - created
         guard (0...Self.lifetime).contains(age) else { return "expired" }
+        guard Self.unlocked(), AXIsProcessTrusted(),
+            let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated, !app.isHidden,
+            (try? MacDesktop().startTime(pid)) == launch,
+            external == true || app.bundleIdentifier == OfficialApp.hostID
+        else { return "window_changed" }
+
+        var switched = false
+        if let chromeOrigin, let workTabHash, work?.pid == pid {
+            guard let chrome = ChromeTabs(app) else { return "unavailable" }
+            guard stillOnTask() else { return "foreground_changed" }
+            do { switched = try chrome.restore(chromeOrigin, from: workTabHash) } catch { return "window_changed" }
+        }
+        guard let (current, root, window) = Self.identify(app),
+            current.launch == launch, current.number == number
+        else { return "window_changed" }
+        if root.flag("Frontmost") { return switched ? "restored" : "already_front" }
         guard stillOnTask() else { return "foreground_changed" }
         return bringForward(app, root: root, window: window) ? "restored" : "unavailable"
     }
