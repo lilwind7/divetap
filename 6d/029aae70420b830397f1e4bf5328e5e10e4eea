@@ -1,0 +1,19 @@
+Sources/DiveTap/ChromeTabs.swift
+  s_d1e844fb336ba6::t_ee88eac3bfe8e2 267-268,272,274
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "6d029aae70420b830397f1e4bf5328e5e10e4eea",
+  "prompts": {},
+  "sessions": {
+    "s_d1e844fb336ba6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28808-c0eb-71a1-b352-0e456f7dc1f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "congjun <congjun@didiglobal.com>"
+    }
+  }
+}
