@@ -20,8 +20,12 @@ enum CLI {
         --focus-app ID       Bring the running work app forward by bundle ID before sending
         --browser-url URL    Require an existing tab at this exact HTTP(S) address
         --browser-title TEXT Require an existing tab with this exact title instead
+        --browser-resource-id TEXT   Match a whole record ID segment with a title or type
+        --browser-resource-type TEXT   Observe an existing record by type and ID
+        --browser-title-contains TEXT    Observe the unique matching Chrome tab
         --browser-from ID    Continue from a verified Chrome receipt
         --browser-destination-origin ORIGIN   Expected HTTP(S) site after one Chrome action
+        --browser-confirm-origin ORIGIN  Confirm a candidate by trusted site after arrival
         --browser-confirm-url URL             Verify a candidate against an independently known URL
         --reuse-browser      Check the named or default browser for an existing window
         --no-browser-reuse   Skip browser selection for an explicitly separate window or tab
@@ -56,7 +60,9 @@ enum CLI {
             "--stay": "return_to_codex", "--return-to-codex": "return_to_codex",
             "--focus-app": "focus_app", "--browser-url": "browser_url", "--browser-title": "browser_title",
             "--browser-from": "browser_from", "--browser-destination-origin": "browser_destination_origin",
-            "--browser-confirm-url": "browser_confirm_url",
+            "--browser-confirm-url": "browser_confirm_url", "--browser-confirm-origin": "browser_confirm_origin",
+            "--browser-title-contains": "browser_title_contains", "--browser-resource-id": "browser_resource_id",
+            "--browser-resource-type": "browser_resource_type",
             "--reuse-browser": "reuse_browser", "--no-browser-reuse": "reuse_browser",
         ]
         while let word = remaining.popFirst() {

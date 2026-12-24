@@ -122,6 +122,8 @@ def main():
         with pages(board) as (end, _, visits), temporary_home() as home:
             # Exercise a hostname change as well as separate loopback ports.
             target = (end.replace("127.0.0.1", "localhost") if flow == "new" else end) + "/target"
+            if flow == "unknown":
+                target += "#session=" + secrets.token_hex(18)
             portal = Portal(flow, target, visits, options.live)
             with pages(portal) as (base, _, seen), chrome(
                     base, home, seen, allow_test_popups=not options.live) as child:

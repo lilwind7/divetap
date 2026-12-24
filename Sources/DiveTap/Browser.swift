@@ -17,7 +17,7 @@ struct BrowserSelection {
 enum BrowserPicker {
     static let referenceUnavailable = Problem(
         "browser_reference_unavailable",
-        "No usable receipt in this chat. No task sent. Older MCP references cannot migrate. For an independently confirmed next step use the known current browser_url or exact browser_title without browser_from. Do not repeat the previous action or open a replacement."
+        "No usable receipt in this chat. No task sent. For a verified next step use the current browser_url or exact browser_title. Otherwise observe a unique browser_title_contains match before acting. Do not repeat the previous action or open a replacement."
     )
     static let expired = Problem(
         "browser_tab_unavailable",
@@ -67,7 +67,7 @@ enum BrowserPicker {
         "browser_unavailable", "Show one running browser instance with a usable window. No task was sent.")
     static let missing = Problem(
         "browser_tab_not_found",
-        "No accessible tab matched exactly. No Skydive task sent. Use the last browser_from for this workflow or confirm the current URL or title. Do not open a replacement."
+        "No matching accessible tab. No Skydive task sent. Confirm the latest browser_from, current URL or title. A unique browser_title_contains lookup can observe an existing page. Never open a replacement."
     )
     static let ambiguous = Problem(
         "browser_tab_ambiguous", "Several tabs match. Select the intended tab or use a more specific address.")
@@ -114,6 +114,7 @@ enum BrowserPicker {
             return try chrome.select(intent)
         }
         guard intent.pinned == nil else { throw expired }
+        guard intent.target?.discovery != true else { throw unavailable }
         return try selectAccessible(intent, app: app)
     }
 
@@ -142,6 +143,7 @@ enum BrowserPicker {
                         hits.append((window, nil))
                         if let front, CFEqual(front, window) { selected = (window, nil) }
                     }
+                case .titleContains, .resource: throw unavailable
                 case .title:
                     for tab in try tabButtons(window, deadline: deadline) where target.matches(tab.string("Title"))
                     {

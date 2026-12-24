@@ -29,7 +29,13 @@ struct ChromeJourney: Codable {
         }
         if let destination, destination != page.tab.originHash { return .init(.unexpected) }
         if same && source == page.tab { return .init(.sameTab, page.tab) }
-        guard acting, case .selected = start else { return .init(.unexpected) }
+        guard acting else { return .init(.unexpected) }
+        if case .window = start {
+            // An in-app search can open its result in a new tab. A window
+            // alone cannot authorize it. Offer only a candidate, and only
+            // when the inventory above proves this is the sole new tab.
+            guard !same, inventory != nil, destination == nil else { return .init(.unexpected) }
+        }
         // Bind the first follow-up to the entire observed URL, even when the
         // caller only knew the destination origin before an SSO redirect.
         return ChromeLanding(
@@ -67,6 +73,23 @@ struct ChromeLanding: Codable {
         self.needsConfirmation = needsConfirmation
     }
 
+    // An independently confirmed site authorizes only the exact address
+    // captured on arrival. ChromeGuard rechecks that digest through dispatch.
+    func verified(_ confirmation: BrowserConfirmation?) throws -> (ChromeTab, String?) {
+        guard let tab else { throw BrowserPicker.expired }
+        switch confirmation {
+        case .origin(let hash):
+            guard needsConfirmation, kind == .crossOrigin || kind == .newTab,
+                address != nil, hash == tab.originHash
+            else { throw BrowserPicker.targetChanged }
+        case .address(let hash):
+            guard hash == address else { throw BrowserPicker.targetChanged }
+        case nil:
+            guard !needsConfirmation else { throw BrowserPicker.targetChanged }
+        }
+        return (tab, address)
+    }
+
     static let unavailable = ChromeLanding(.unavailable)
 }
 
@@ -88,12 +111,16 @@ extension ChromeStart {
 
     func begin(_ request: Request) -> ChromeJourney {
         let ids: Set<String>?
-        if case .selected(let source) = self, let before = try? reader()?.inventory(),
-            before.contains(source.idHash)
-        {
-            ids = before
-        } else {
-            ids = nil
+        switch self {
+        case .visit: ids = nil
+        case .selected(let source), .window(let source):
+            if case .window = self, request.mode != "act" {
+                ids = nil
+            } else if let before = try? reader()?.inventory(), before.contains(source.idHash) {
+                ids = before
+            } else {
+                ids = nil
+            }
         }
         return ChromeJourney(
             inventory: ids.map(ChromeJourney.fingerprint),

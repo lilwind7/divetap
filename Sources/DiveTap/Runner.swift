@@ -56,7 +56,9 @@ struct Runner {
             return try desktop.prepareBrowser(intent, explicitApp: request.focusApp != nil)
         }
         if request.browser?.required == true && selection?.outcome != .tab { throw BrowserPicker.missing }
-        if request.browser?.destination != nil, selection?.chrome == nil { throw BrowserPicker.unavailable }
+        if request.browser?.destination != nil, selection?.chrome == nil {
+            throw BrowserPicker.unavailable
+        }
         let baseline = try request.check.map { try desktop.baseline($0) }
         var ticket = try Ticket(
             request, source: source, evidence: baseline, time: now(), browser: selection?.outcome)
@@ -295,7 +297,7 @@ struct Runner {
             if landing.needsConfirmation {
                 data["browser_candidate"] = ticket.id
                 data["next"] =
-                    "Only continue with this candidate as browser_from plus an independently known browser_confirm_url. Otherwise stop. Never repeat the action."
+                    "Keep this tab. Use browser_candidate as browser_from with independently trusted browser_confirm_origin (scheme, host and optional port) or a known nonsecret browser_confirm_url. Verify the expected page and instance. Never copy a session URL or repeat the click."
                 return
             }
         }

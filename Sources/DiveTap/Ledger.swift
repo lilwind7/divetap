@@ -176,14 +176,12 @@ final class Ledger {
         }.map(compatible)
     }
 
-    func continuation(_ id: String, scope: String, confirmation: String? = nil) throws -> (ChromeTab, String?) {
+    func continuation(_ id: String, scope: String, confirmation: BrowserConfirmation? = nil) throws -> (
+        ChromeTab, String?
+    ) {
         guard let ticket = try? ticket(id, scope: scope) else { throw BrowserPicker.referenceUnavailable }
         if let landing = ticket.landing {
-            guard let tab = landing.tab else { throw BrowserPicker.expired }
-            if landing.needsConfirmation || confirmation != nil {
-                guard let confirmation, confirmation == landing.address else { throw BrowserPicker.targetChanged }
-            }
-            return (tab, landing.address)
+            return try landing.verified(confirmation)
         }
         guard confirmation == nil, let tab = ticket.chromeTab else { throw BrowserPicker.expired }
         return (tab, nil)

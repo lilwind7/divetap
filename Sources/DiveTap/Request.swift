@@ -5,7 +5,8 @@ struct Request {
     static let names: Set<String> = [
         "task", "context", "mode", "fields", "key", "check_app", "check_text", "wait_seconds", "launch",
         "return_to_codex", "focus_app", "browser_url", "browser_title", "browser_from", "reuse_browser",
-        "expect_answer", "browser_destination_origin", "browser_confirm_url",
+        "expect_answer", "browser_destination_origin", "browser_confirm_url", "browser_confirm_origin",
+        "browser_title_contains", "browser_resource_id", "browser_resource_type",
     ]
     let task: String
     let context: String
@@ -109,15 +110,21 @@ struct Request {
         var identity: [Any] = [task, context, mode, fields, check?.bundle ?? "", check?.targetHash ?? ""]
         // Preserve existing keys when no explicit work app was supplied.
         if let focusApp { identity.append(focusApp) }
+        if let term = browser?.resourceID { identity.append(["browser_resource_id", term]) }
         if let from = browser?.from { identity.append(["browser_from", from]) }
-        if args["browser_url"] != nil || args["browser_title"] != nil {
+        if args["browser_url"] != nil || args["browser_title"] != nil || args["browser_title_contains"] != nil
+            || args["browser_resource_type"] != nil
+        {
             switch browser?.target {
             case .url(let url): identity.append(["browser_url", url])
             case .title(let title): identity.append(["browser_title", title])
+            case .resource(let kind, let id): identity.append(["browser_resource_type", kind, id])
+            case .titleContains(let term): identity.append(["browser_title_contains", term])
             case nil: break
             }
         }
-        if let confirmation = browser?.confirmation { identity.append(["confirmation", confirmation]) }
+        if case .address(let hash) = browser?.confirmation { identity.append(["confirmation", hash]) }
+        if case .origin(let hash) = browser?.confirmation { identity.append(["confirmation_origin", hash]) }
         fingerprint = digest(encode(identity))
     }
 

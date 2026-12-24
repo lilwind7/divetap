@@ -1,10 +1,18 @@
 import Foundation
 
-/// Exact, local-only selectors. Never infer a different origin from a page
+/// Local-only selectors. Never infer a different origin from a page
 /// title or compare addresses by prefix. Path, query and fragment matter.
 enum BrowserTarget: Equatable {
     case url(String)
     case title(String)
+    case titleContains(String)
+    case resource(String, String)
+
+    var discovery: Bool {
+        if case .resource = self { return true }
+        if case .titleContains = self { return true }
+        return false
+    }
 
     static func address(_ value: String) -> String? {
         guard value.utf16.count <= 4096, value.isSafeLine,
@@ -26,6 +34,16 @@ enum BrowserTarget: Equatable {
         switch self {
         case .url(let url): return Self.address(candidate) == url
         case .title(let title): return candidate == title
+        case .resource(let kind, let id):
+            guard let url = Self.address(candidate), let parts = URLComponents(string: url) else { return false }
+            let segments = parts.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
+            return zip(segments, segments.dropFirst()).contains { $0 == kind && $1 == id }
+        case .titleContains(let term):
+            let words = term.split(whereSeparator: { $0.isWhitespace })
+            return !words.isEmpty
+                && words.allSatisfy {
+                    candidate.range(of: String($0), options: [.literal, .caseInsensitive]) != nil
+                }
         }
     }
 
@@ -39,6 +57,11 @@ enum BrowserTarget: Equatable {
         else { return nil }
         return .url(url)
     }
+}
+
+enum BrowserConfirmation: Equatable {
+    case address(String)
+    case origin(String)
 }
 
 struct BrowserIntent {
@@ -58,27 +81,48 @@ struct BrowserIntent {
     // Resolved by Runner against this client's completed receipts only.
     var pinned: ChromeTab?
     var destination: String?
-    var confirmation: String?
+    var confirmation: BrowserConfirmation?
     var landingAddress: String?
+    var resourceID: String?
+
+    func matchesResource(_ value: String?) -> Bool {
+        guard let resourceID else { return true }
+        guard let value, let url = BrowserTarget.address(value), let parts = URLComponents(string: url) else {
+            return false
+        }
+        return parts.percentEncodedPath.split(separator: "/").contains(Substring(resourceID))
+    }
 
     static func parse(
         _ args: Object, task: String, focusApp: String?, reuse: Bool?
     ) throws -> BrowserIntent? {
         var intent = try parseSelector(args, task: task, focusApp: focusApp, reuse: reuse)
+        func origin(_ key: String) throws -> String {
+            let raw = try args.string(key)
+            guard let url = BrowserTarget.address(raw), let parts = URLComponents(string: url),
+                parts.percentEncodedPath == "/", parts.query == nil, parts.fragment == nil,
+                !raw.contains("*"), let hash = ChromeTab.origin(url)
+            else {
+                throw Problem.invalid("Use an exact HTTP(S) origin with no credentials, path, query or fragment.")
+            }
+            return hash
+        }
+        if args["browser_confirm_origin"] != nil {
+            guard intent?.from != nil, args["browser_confirm_url"] == nil else {
+                throw Problem.invalid("Use browser_confirm_origin with a candidate and no other confirmation.")
+            }
+            intent?.confirmation = .origin(try origin("browser_confirm_origin"))
+        }
         if args["browser_confirm_url"] != nil {
             guard intent?.from != nil, let url = BrowserTarget.address(try args.string("browser_confirm_url"))
             else {
                 throw Problem.invalid("Use browser_confirm_url with a candidate receipt and an exact HTTP(S) URL.")
             }
-            intent?.confirmation = digest(url)
+            intent?.confirmation = .address(digest(url))
         }
         if args["browser_destination_origin"] != nil {
-            let raw = try args.string("browser_destination_origin")
             guard args["mode"] as? String == "act", intent?.required == true,
-                focusApp == nil || focusApp == chrome, let url = BrowserTarget.address(raw),
-                let parts = URLComponents(string: url), parts.path == "/", parts.query == nil,
-                parts.fragment == nil,
-                let origin = ChromeTab.origin(url)
+                focusApp == nil || focusApp == chrome
             else {
                 throw Problem.invalid(
                     "Use browser_destination_origin with act, an explicit Chrome selector and an HTTP(S) origin without path, query or fragment."
@@ -86,7 +130,8 @@ struct BrowserIntent {
             }
             intent = BrowserIntent(
                 bundle: chrome, target: intent?.target, required: true,
-                from: intent?.from, destination: origin, confirmation: intent?.confirmation)
+                from: intent?.from, destination: try origin("browser_destination_origin"),
+                confirmation: intent?.confirmation)
         }
         return intent
     }
@@ -94,10 +139,41 @@ struct BrowserIntent {
     private static func parseSelector(
         _ args: Object, task: String, focusApp: String?, reuse: Bool?
     ) throws -> BrowserIntent? {
-        let selectors = ["browser_url", "browser_title", "browser_from"].filter { args[$0] != nil }
+        let selectors = [
+            "browser_url", "browser_title", "browser_title_contains", "browser_resource_type", "browser_from",
+        ].filter {
+            args[$0] != nil
+        }
         let required = !selectors.isEmpty
         guard !(required && reuse == false), selectors.count <= 1 else {
-            throw Problem.invalid("Use one browser_url, browser_title or browser_from with browser reuse enabled.")
+            throw Problem.invalid("Use a single browser selector with reuse enabled.")
+        }
+        var record: String?
+        if args["browser_resource_id"] != nil {
+            let resource = try args.string("browser_resource_id")
+            guard args["browser_title_contains"] != nil || args["browser_resource_type"] != nil,
+                resource.matches(#"\A[A-Za-z0-9][A-Za-z0-9_-]{0,79}\z"#)
+            else { throw Problem.invalid("Use a single nonsecret record ID with a title search or resource type.") }
+            record = resource
+        }
+        if args["browser_resource_type"] != nil {
+            let kind = try args.string("browser_resource_type")
+            guard let record, kind.matches(#"\A[A-Za-z][A-Za-z0-9_-]{0,39}\z"#),
+                args["mode"] as? String != "act", focusApp == nil || focusApp == chrome
+            else { throw Problem.invalid("Use an exact resource type and ID to observe a unique Chrome tab.") }
+            return BrowserIntent(bundle: chrome, target: .resource(kind, record), required: true)
+        }
+        if args["browser_title_contains"] != nil {
+            let term = try args.string("browser_title_contains")
+            guard (3...128).contains(term.utf16.count), term.filter({ !$0.isWhitespace }).count >= 3,
+                args["mode"] as? String != "act",
+                focusApp == nil || focusApp == chrome
+            else {
+                throw Problem.invalid(
+                    "Use browser_title_contains only to observe one Chrome tab with a distinctive 3–128 character title fragment."
+                )
+            }
+            return BrowserIntent(bundle: chrome, target: .titleContains(term), required: true, resourceID: record)
         }
         if args["browser_from"] != nil {
             let id = try args.string("browser_from")

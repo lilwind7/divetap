@@ -24,7 +24,9 @@ enum BrowserFixture {
         let landing = args.count == 6 ? args[4] : nil
         let flow = args.count == 6 ? args[5] : ""
         if let landing {
-            guard landing.matches(#"\Ahttp://(?:127\.0\.0\.1|localhost):[0-9]+/[0-9a-f]+/target\z"#),
+            guard
+                landing.matches(
+                    #"\Ahttp://(?:127\.0\.0\.1|localhost):[0-9]+/[0-9a-f]+/target(?:#session=[0-9a-f]+)?\z"#),
                 ["redirect", "new", "popup", "double", "wrong", "unknown"].contains(flow)
             else { throw BrowserPicker.unavailable }
         }
@@ -93,15 +95,50 @@ enum BrowserFixture {
         }
         if args[1] == "transition", let landing {
             defer { if let origin { _ = origin.restore(since: start) } }
+            var portal: ChromeTab?
+            if flow == "unknown" {
+                // Partial title lookup may only observe, even when another match is active.
+                let query = try Request(["task": "Read the review heading", "browser_title_contains": "reView"])
+                guard let intent = query.browser else { throw BrowserPicker.missing }
+                let observed = try BrowserPicker.select(intent, in: app)
+                try observed.confirm()
+                guard case .selected(let tab) = observed.chrome else { throw BrowserPicker.unavailable }
+                portal = tab
+                try require(current() == base + "/target", "wrong_discovery")
+                let distinct = try Request([
+                    "task": "Observe", "browser_title_contains": "DiveTap", "browser_resource_id": "right",
+                ])
+                let match = try BrowserPicker.select(distinct.browser!, in: app)
+                try match.confirm()
+                try require(current() == base + "/right", "wrong_resource")
+                let typed = try Request([
+                    "task": "Observe", "browser_resource_type": String(base.split(separator: "/").last!),
+                    "browser_resource_id": "other",
+                ])
+                let record = try BrowserPicker.select(typed.browser!, in: app)
+                try record.confirm()
+                try require(current() == base + "/other", "wrong_record")
+                let multiple = try Request(["task": "Check", "browser_title_contains": "DiveTap"])
+                do {
+                    _ = try BrowserPicker.select(multiple.browser!, in: app)
+                    throw Problem("ambiguous_fragment_selected", "")
+                } catch let error as Problem where error == BrowserPicker.ambiguous {}
+            }
             print("transition: select portal")
-            let first = try select(address)
-            guard let start = first.chrome else { throw BrowserPicker.unavailable }
-            var args: Object = ["task": "Open terminal", "mode": "act", "browser_url": base + "/target"]
-            if flow != "unknown" {
+            var args: Object = ["task": "Open terminal", "mode": "act"]
+            if portal != nil {
+                args["browser_from"] = String(repeating: "b", count: 32)
+            } else {
+                args["browser_url"] = base + "/target"
                 args["browser_destination_origin"] =
                     URL(string: "/", relativeTo: URL(string: flow == "wrong" ? base : landing))!.absoluteString
             }
-            let before = start.begin(try Request(args))
+            let action = try Request(args)
+            guard var entry = action.browser else { throw BrowserPicker.missing }
+            entry.pinned = portal
+            let first = try BrowserPicker.select(entry, in: app)
+            guard let start = first.chrome else { throw BrowserPicker.unavailable }
+            let before = start.begin(action)
             print("transition: confirm portal")
             try first.confirm()
             let signal = try Data(contentsOf: URL(string: base + "/advance")!)
@@ -120,9 +157,19 @@ enum BrowserFixture {
             try layout(arrived: true)
             print("transition: switch away")
             _ = try select(.url(base + "/right"))
-            let intent = BrowserIntent(
-                bundle: BrowserIntent.chrome, target: nil, required: true,
-                from: "fixture", pinned: result.tab, landingAddress: result.address)
+            var nextArgs: Object = [
+                "task": "Read terminal status", "browser_from": String(repeating: "a", count: 32),
+            ]
+            if flow == "unknown" {
+                do {
+                    _ = try result.verified(.origin(ChromeTab.origin(base)!))
+                    throw Problem("wrong_origin_accepted", "")
+                } catch let error as Problem where error == BrowserPicker.targetChanged {}
+                nextArgs["browser_confirm_origin"] =
+                    URL(string: "/", relativeTo: URL(string: landing))!.absoluteString
+            }
+            guard var intent = try Request(nextArgs).browser else { throw BrowserPicker.missing }
+            (intent.pinned, intent.landingAddress) = try result.verified(intent.confirmation)
             print("transition: follow landing")
             let next = try BrowserPicker.select(intent, in: app)
             print("transition: confirm landing")

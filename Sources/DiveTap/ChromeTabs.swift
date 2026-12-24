@@ -162,6 +162,8 @@ struct ChromeTabs {
     private struct Hit {
         let windowID: Descriptor
         let tab: Int
+        var discoveryID: String?
+        var discoveryURL: String?
     }
 
     private struct Plan {
@@ -169,6 +171,7 @@ struct ChromeTabs {
         let tabIndex: Int?
         var binding: (id: String, rule: ChromeGuard)?
         var start: ChromeStart?
+        var discoveredTitle: String?
     }
 
     private func activeID(_ window: Descriptor) throws -> String {
@@ -319,6 +322,8 @@ struct ChromeTabs {
         let field: String
         if pin != nil {
             field = "ID  "
+        } else if case .titleContains = intent.target {
+            field = "pnam"
         } else if case .title = intent.target {
             field = "pnam"
         } else {
@@ -343,8 +348,25 @@ struct ChromeTabs {
                 throw BrowserPicker.unreadable
             }
             for index in 1...values.numberOfItems where matchesTarget(values.atIndex(index)?.stringValue) {
-                let hit = Hit(windowID: id, tab: index)
-                if position == 1, try get("acTI", of: window).int32Value == index { selected = hit }
+                var hit = Hit(windowID: id, tab: index)
+                if intent.target?.discovery == true {
+                    guard clockNow() < deadline else { throw BrowserPicker.unreadable }
+                    let tab = try specifier("CrTb", by: "indx", value: Descriptor(int32: Int32(index)), in: window)
+                    guard let raw = try get("ID  ", of: tab).stringValue, !raw.isEmpty,
+                        let scanned = try get(field, of: tab).stringValue, matchesTarget(scanned),
+                        let url = try field == "URL " ? scanned : get("URL ", of: tab).stringValue,
+                        try get("ID  ", of: tab).stringValue == raw
+                    else { throw BrowserPicker.tabChanged }
+                    guard intent.matchesResource(url) else { continue }
+                    hit.discoveryID = raw
+                    hit.discoveryURL = digest(url)
+                    if !matches.isEmpty { throw BrowserPicker.ambiguous }
+                }
+                // A partial title never breaks a tie in favor of the active tab.
+                if intent.target?.discovery != true, position == 1, try get("acTI", of: window).int32Value == index
+                {
+                    selected = hit
+                }
                 matches.append(hit)
             }
             if selected != nil { break }
@@ -366,6 +388,15 @@ struct ChromeTabs {
                 guard let url else { throw BrowserPicker.unreadable }
                 rule = .follow(pin, address: intent.landingAddress)
                 try rule.check(id: id, value: url)
+            } else if let target = intent.target, target.discovery {
+                guard target.matches(value), let process, let url, id == hit.discoveryID,
+                    digest(url) == hit.discoveryURL,
+                    let address = BrowserTarget.address(url),
+                    let anchor = ChromeTab(process: process, id: id, address: address)
+                else { throw BrowserPicker.targetChanged }
+                // Freeze the precise observed title and URL for both preflights.
+                if field == "pnam" { plan.discoveredTitle = value }
+                rule = .follow(anchor, address: digest(address))
             } else if let target = intent.target {
                 rule = .exact(target)
                 try rule.check(id: id, value: value)
@@ -406,6 +437,9 @@ struct ChromeTabs {
         guard let id = try get("ID  ", of: active).stringValue else { throw BrowserPicker.unreadable }
         guard id == expected else { throw BrowserPicker.tabChanged }
         let field: String
+        if let title = plan.discoveredTitle, try get("pnam", of: active).stringValue != title {
+            throw BrowserPicker.targetChanged
+        }
         if case .exact(.title) = rule { field = "pnam" } else { field = "URL " }
         guard let value = try get(field, of: active).stringValue else { throw BrowserPicker.unreadable }
         try rule.check(id: id, value: value)

@@ -84,6 +84,10 @@ final class MCPTests: XCTestCase {
                 XCTAssertEqual((props["browser_url"] as? Object)?["type"] as? String, "string")
                 XCTAssertEqual((props["browser_title"] as? Object)?["type"] as? String, "string")
                 XCTAssertEqual((props["browser_destination_origin"] as? Object)?["type"] as? String, "string")
+                XCTAssertEqual((props["browser_confirm_origin"] as? Object)?["type"] as? String, "string")
+                XCTAssertEqual((props["browser_resource_type"] as? Object)?["type"] as? String, "string")
+                XCTAssertEqual((props["browser_resource_id"] as? Object)?["type"] as? String, "string")
+                XCTAssertEqual((props["browser_title_contains"] as? Object)?["type"] as? String, "string")
                 XCTAssertEqual((props["browser_confirm_url"] as? Object)?["type"] as? String, "string")
                 XCTAssertEqual((props["browser_from"] as? Object)?["type"] as? String, "string")
                 XCTAssertEqual((props["expect_answer"] as? Object)?["type"] as? String, "string")
@@ -97,6 +101,10 @@ final class MCPTests: XCTestCase {
                 XCTAssertNil(props["browser_from"])
                 XCTAssertNil(props["browser_destination_origin"])
                 XCTAssertNil(props["browser_confirm_url"])
+                XCTAssertNil(props["browser_confirm_origin"])
+                XCTAssertNil(props["browser_title_contains"])
+                XCTAssertNil(props["browser_resource_type"])
+                XCTAssertNil(props["browser_resource_id"])
                 XCTAssertNil(props["expect_answer"])
             }
         }

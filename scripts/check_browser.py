@@ -22,7 +22,7 @@ HOST = "com.openai.codex"
 
 @contextmanager
 def pages(scenario=None):
-    prefix = "/" + secrets.token_hex(10)
+    prefix = "/a" + secrets.token_hex(10)
     titles = {"left": "Left", "target": "Review", "right": "Right", "other": "Other"}
     codes = {label: str(100000 + secrets.randbelow(900000)) for label in ("BUILD", "REVIEW")}
     seen = []

@@ -88,6 +88,6 @@ For an optional end-to-end check, run `python3 -B scripts/check_browser.py --liv
 
 ## Check redirects and new tabs
 
-Run `make .build/browser-fixture` and `python3 -B scripts/check_transitions.py` with Chrome Automation available. Two random loopback origins simulate a portal and a terminal. The suite covers a login redirect, delayed blank tab, popup, two competing tabs, an unexpected site and an unconfirmed destination. It checks native window and tab counts, HTTP loads and the selected destination after returning focus. Only the disposable non-live profile allows scripted popups.
+Run `make .build/browser-fixture` and `python3 -B scripts/check_transitions.py` with Chrome Automation available. Two random loopback origins simulate a portal and a terminal. The suite covers a login redirect, delayed blank tab, popup, two competing tabs, an unexpected site and an initially unknown destination with a random session fragment. The last case checks unique and ambiguous title matches, rejects an incorrect site and reselects the exact tab using confirmation after arrival. It checks native window and tab counts, HTTP loads and the selected destination after returning focus. Only the disposable non-live profile allows scripted popups.
 
 Adding `--live` sends **four real Skydive tasks** and exposes the desktop. Start in Codex Desktop with private material hidden. Use `--flow redirect` or `--flow new` for just two tasks. The second step uses the first receipt, checks a fresh status code and verifies one server-side action. Keep results local.

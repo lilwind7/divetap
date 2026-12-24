@@ -42,6 +42,20 @@ final class ChromeJourneyTests: XCTestCase {
         XCTAssertEqual(back.tab, initial)
     }
 
+    func testWindowSearchCanOnlySuggestASingleNewTab() throws {
+        let start = ChromeStart.window(initial)
+        let child = page(portal, "child", ["source", "other", "child"])
+        let result = journey().resolve(start, child)
+        XCTAssertTrue(result.needsConfirmation)
+        XCTAssertThrowsError(try result.verified(nil))
+        XCTAssertEqual(try result.verified(.origin(initial.originHash)).0, child.tab)
+        XCTAssertNil(journey(act: false).resolve(start, child).tab)
+        XCTAssertNil(journey().resolve(start, page(terminal)).tab)
+        XCTAssertNil(journey().resolve(start, page(portal, "other")).tab)
+        XCTAssertNil(journey().resolve(start, page(portal, "child", ["source", "other", "child", "extra"])).tab)
+        XCTAssertNil(ChromeJourney(inventory: nil, destination: nil, acting: true).resolve(start, child).tab)
+    }
+
     func testUniqueNewTabMustBeForegroundAndOnlyChange() {
         let start = ChromeStart.selected(initial)
         for url in [portal, terminal] {
