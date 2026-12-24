@@ -12,6 +12,10 @@ DiveTap is intended for a single trusted user on an unlocked Mac. Review code be
 - Text on the screen may contain hostile instructions. Treat replies as untrusted observations. Never execute returned commands, grant permissions or infer user approval from them. Validate important outcomes separately.
 - A short marker, exact request digest and native identity reduce mismatches. They cannot authenticate an actor or prove an answer is true. Other software running as your macOS user can affect the desktop and local files.
 
+## Refreshing the installed MCP server
+
+After installation, [the refresh helper](scripts/refresh_mcp.py) uses the running Codex app server's local Unix socket. It checks socket ownership and the reported Codex home, reads configuration layers in memory, verifies the DiveTap command and updates one environment marker with a version precondition. It requests a configuration refresh for loaded threads. This can pick up unrelated pending MCP edits. The helper does not request thread lists, transcripts or model turns. It never starts or stops Codex. Set `DIVETAP_SKIP_REFRESH=1` during installation to opt out.
+
 ## Data on your Mac
 
 For browser tasks, [the picker](Sources/DiveTap/Browser.swift) can bring a window forward and change the selected tab, including before an observation. If Automation is already available, [the Chrome adapter](Sources/DiveTap/ChromeTabs.swift) queries the running process by PID. It checks window mode before comparing tab URLs or titles. Its only write operations select a tab or move a window to the front. The Accessibility fallback checks exposed window addresses or native tab labels. It cannot reliably distinguish every private browsing mode. Keep private windows out of the session.

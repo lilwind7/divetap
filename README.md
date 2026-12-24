@@ -14,7 +14,7 @@ You'll need macOS 26+, [Skydive in ChatGPT](https://help.openai.com/en/articles/
 
 ```text
 Install DiveTap from GitHub (lilwind7/skydive-mcp) for my Codex account.
-Review scripts/setup.sh before running make install.
+Review scripts/setup.sh and scripts/refresh_mcp.py before running make install.
 Run only the doctor check and offline demo. Leave permissions unchanged.
 ```
 
@@ -24,7 +24,7 @@ Run only the doctor check and offline demo. Leave permissions unchanged.
 ```sh
 git clone https://github.com/lilwind7/skydive-mcp.git
 cd skydive-mcp
-# Review scripts/setup.sh before installing.
+# Review scripts/setup.sh and scripts/refresh_mcp.py before installing.
 make install
 ~/.local/bin/divetap doctor
 ~/.local/bin/divetap demo
@@ -34,7 +34,7 @@ Run `make uninstall` from the checkout to remove DiveTap.
 
 </details>
 
-Open a new Codex chat and mention `$divetap`. **Live tasks use your desktop and Skydive allowance.** Hide private windows and stay present. [Safety and permissions](SECURITY.md)
+Mention `$divetap` in Codex. [Updates](docs/usage.md#setup-and-troubleshooting) request a refresh for loaded chats. **Live tasks use your desktop and Skydive allowance.** Hide private windows and stay present. [Safety and permissions](SECURITY.md)
 
 ---
 

@@ -92,5 +92,12 @@ if [[ "$registered" == 0 ]]; then codex mcp add divetap -- "$exe" mcp; fi
 trap - EXIT
 if [[ -d "$backup" ]]; then remove_owned "$backup"; fi
 rmdir "$stage"
-printf 'Installed DiveTap %s. Open a new Codex chat and ask for divetap_doctor.\n' "$("$exe" --version)"
-printf 'Already in a chat? Your CLI is %s\n' "$link"
+printf 'Installed DiveTap %s.\n' "$("$exe" --version)"
+if [[ "${DIVETAP_SKIP_REFRESH:-0}" != 1 && -S "${CODEX_HOME:-$HOME/.codex}/app-server-control/app-server-control.sock" ]]; then
+    # The installation has committed. A disconnected client must not undo it.
+    if ! /usr/bin/python3 -I -B scripts/refresh_mcp.py --auto; then
+        echo "DiveTap is installed. Existing clients may still use the previous version." >&2
+    fi
+else
+    echo "New connections use this build. Run make reload to refresh a running local Codex server."
+fi

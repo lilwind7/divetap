@@ -204,13 +204,17 @@ Use `divetap run -` to read a single task line from stdin. `divetap result ID` f
 
 ## Setup and troubleshooting
 
-The [installer](../scripts/setup.sh) builds a Swift CLI, installs the [Codex skill](../skills/divetap/SKILL.md) and registers a local MCP server. No separate API key is required. In a new chat, ask Codex to run `divetap_doctor` and then `divetap_demo` with `live=false`. This checks recovery without spending Skydive allowance. In an existing chat, ask Codex to use `~/.local/bin/divetap` directly.
+The [installer](../scripts/setup.sh) builds a Swift CLI, installs the [Codex skill](../skills/divetap/SKILL.md) and registers a local MCP server. No separate API key is required. In a new chat, ask Codex to run `divetap_doctor` and then `divetap_demo` with `live=false`. This checks recovery without spending Skydive allowance. Check the version with `divetap_doctor` in the original chat.
 
 **First live check** Live tasks use your desktop and allowance. Hide private windows and stay present. Opening the composer may briefly enable voice. Ask Codex to run the live demo once, limiting interaction to the DiveTap Lab window, or run `~/.local/bin/divetap demo --live`. This separate [verification exercise](verification.md) checks one click on a randomized failed build check and an exact answer.
 
 **Remove DiveTap** Run `make uninstall` from the checkout to remove the MCP registration, skill and CLI link. The installer preserves locally edited skills.
 
-The installer uses `$CODEX_HOME/skills/divetap` (default `~/.codex/skills/divetap`) for the skill and executable. It registers that executable by absolute path. Codex can normalize existing TOML defaults when adding or removing a server. Review changes if your configuration is version-controlled. The installer leaves unrelated server names in place. Re-run `make install` from a reviewed update to upgrade. Reopen the client after an upgrade.
+The installer uses `$CODEX_HOME/skills/divetap` (default `~/.codex/skills/divetap`) for the skill and executable. It registers that executable by absolute path. Codex can normalize existing TOML defaults when adding or removing a server. Review changes if your configuration is version-controlled. The installer leaves unrelated server names in place. Re-run `make install` from a reviewed update to upgrade.
+
+**Updating open chats** The installer asks the running local Codex app server to refresh loaded chats when the executable changes. It updates only the DiveTap registration's `DIVETAP_INSTALL_SHA256` marker. Codex may also apply other pending MCP configuration edits. Use `DIVETAP_SKIP_REFRESH=1 make install` to skip this request.
+
+A queued refresh does not guarantee an immediate switchover in every client. An active call can finish on the old build. Keep its receipt and check the version with `divetap_doctor` in the next turn. The current turn may retain earlier tool definitions or skill instructions. Run `make reload` from this checkout to retry without reinstalling. Separate clients and Codex versions without a compatible local socket may need to reconnect. Never replay a task to test a refresh.
 
 **Missing tools** Check `codex mcp get divetap`, start a fresh chat and run the doctor from that chat. Existing conversations can use the CLI. A sandboxed CLI may not see the actual desktop. Follow the host's normal approval flow.
 

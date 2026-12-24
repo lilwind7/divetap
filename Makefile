@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 
-.PHONY: build test check reconnect-check install uninstall doctor demo codex-check window-check focus-check browser-check
+.PHONY: reload refresh-check build test check reconnect-check install uninstall doctor demo codex-check window-check focus-check browser-check
 build:
 	swift build -c release
 
@@ -14,6 +14,12 @@ check: build test
 
 install: build
 	bash scripts/setup.sh install
+
+reload:
+	/usr/bin/python3 -I -B scripts/refresh_mcp.py
+
+refresh-check:
+	python3 -B scripts/check_refresh.py
 
 uninstall:
 	bash scripts/setup.sh uninstall

@@ -87,6 +87,10 @@ Codex 只交代当前步骤需要的信息。DiveTap 不读取整段对话，每
 
 ## 更新和卸载
 
-更新源码并检查后运行 `make install`，再重新打开客户端。卸载时在源码目录运行 `make uninstall`，移除服务注册、技能和命令链接。
+更新源码并检查后运行 `make install`。可执行文件有变化时，安装程序只更新 DiveTap 注册项中的 `DIVETAP_INSTALL_SHA256` 标记，再请本机 Codex 刷新已加载的会话。Codex 同时可能应用其他待生效的 MCP 配置。运行 `DIVETAP_SKIP_REFRESH=1 make install` 可跳过刷新。
+
+已在执行的调用可能由旧版完成。保留原回执，到下一轮用 `divetap_doctor` 查看版本。当前轮的参数列表和技能说明可能仍是旧的。若仍显示旧版，可在项目目录运行 `make reload`，无需重装。独立客户端或不支持本机刷新接口的版本可能仍需重连。不要重发任务来验证更新。
+
+卸载时在源码目录运行 `make uninstall`，移除服务注册、技能和命令链接。
 
 DiveTap 依赖 macOS 辅助功能、Skydive 英文控件和单个兼容账号的本地任务库。应用更新可能影响兼容性。[排障](usage.md#setup-and-troubleshooting) · [安全与隐私](../SECURITY.md)

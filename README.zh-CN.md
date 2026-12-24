@@ -14,7 +14,7 @@
 
 ```text
 从 GitHub 的 lilwind7/skydive-mcp 安装 DiveTap 到我的 Codex。
-先检查 scripts/setup.sh，再执行 make install。
+先检查 scripts/setup.sh 和 scripts/refresh_mcp.py，再执行 make install。
 只运行 doctor 和离线 demo，不改系统权限。
 ```
 
@@ -24,7 +24,7 @@
 ```sh
 git clone https://github.com/lilwind7/skydive-mcp.git
 cd skydive-mcp
-# 安装前先检查 scripts/setup.sh
+# 安装前先检查 scripts/setup.sh 和 scripts/refresh_mcp.py
 make install
 ~/.local/bin/divetap doctor
 ~/.local/bin/divetap demo
@@ -34,7 +34,7 @@ make install
 
 </details>
 
-新开一个 Codex 会话，输入 `$divetap` 并说出任务。**真实任务会查看和操作桌面，消耗 Skydive 额度。** 请收起敏感窗口并在场观察。[安全与权限](SECURITY.md)
+在 Codex 输入 `$divetap` 并说出任务。更新时会请求本机 Codex 刷新已打开的会话。[更新说明](docs/usage.zh-CN.md#更新和卸载)**真实任务会查看和操作桌面，消耗 Skydive 额度。** 请收起敏感窗口并在场观察。[安全与权限](SECURITY.md)
 
 ---
 
