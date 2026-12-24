@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#050914">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DiveTap — 在 Codex 中调用 OpenAI Skydive 的 macOS MCP 服务器</title>
-<meta name="description" content="在 Codex 会话里用 OpenAI Skydive 操作 Mac 桌面，完成后自动切回原窗口。支持 Chrome 标签跟随、中断后取回结果。开源 Swift MCP 服务器，配套 Codex 技能和命令行。">
-<link rel="canonical" href="https://lilwind7.github.io/divetap/zh/">
-<link rel="alternate" hreflang="en" href="https://lilwind7.github.io/divetap/">
-<link rel="alternate" hreflang="zh-CN" href="https://lilwind7.github.io/divetap/zh/">
-<link rel="alternate" hreflang="x-default" href="https://lilwind7.github.io/divetap/">
+<title>Skydive MCP — DiveTap 中文版</title>
+<meta name="description" content="用 DiveTap 在 Codex 会话里调用 OpenAI Skydive 操作 Mac 桌面。复用 Chrome 标签页，完成后自动切回原会话。提供本地 MCP 服务、Codex 技能和命令行。">
+<link rel="canonical" href="https://lilwind7.github.io/skydive-mcp/zh/">
+<link rel="alternate" hreflang="en" href="https://lilwind7.github.io/skydive-mcp/">
+<link rel="alternate" hreflang="zh-CN" href="https://lilwind7.github.io/skydive-mcp/zh/">
+<link rel="alternate" hreflang="x-default" href="https://lilwind7.github.io/skydive-mcp/">
 <link rel="icon" href="../icon.png" type="image/png">
 <link rel="stylesheet" href="../site.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DiveTap">
-<meta property="og:title" content="DiveTap — 在 Codex 中调用 OpenAI Skydive 的 macOS MCP 服务器">
-<meta property="og:description" content="在 Codex 会话里用 OpenAI Skydive 操作 Mac 桌面，完成后自动切回原窗口。支持 Chrome 标签跟随、中断后取回结果。开源 Swift MCP 服务器，配套 Codex 技能和命令行。">
+<meta property="og:title" content="Skydive MCP — DiveTap 中文版">
+<meta property="og:description" content="用 DiveTap 在 Codex 会话里调用 OpenAI Skydive 操作 Mac 桌面。复用 Chrome 标签页，完成后自动切回原会话。提供本地 MCP 服务、Codex 技能和命令行。">
 <meta property="og:locale" content="zh_CN">
-<meta property="og:url" content="https://lilwind7.github.io/divetap/zh/">
-<meta property="og:image" content="https://lilwind7.github.io/divetap/share-zh.png">
+<meta property="og:url" content="https://lilwind7.github.io/skydive-mcp/zh/">
+<meta property="og:image" content="https://lilwind7.github.io/skydive-mcp/share-zh.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="DiveTap — 让 Skydive 操作，回 Codex 继续。">
@@ -28,14 +28,15 @@
   "@context": "https://schema.org",
   "@type": "SoftwareSourceCode",
   "name": "DiveTap",
-  "description": "在 Codex 会话里用 OpenAI Skydive 操作 Mac 桌面，完成后自动切回原窗口。支持 Chrome 标签跟随、中断后取回结果。开源 Swift MCP 服务器，配套 Codex 技能和命令行。",
-  "codeRepository": "https://github.com/lilwind7/divetap",
-  "url": "https://lilwind7.github.io/divetap/zh/",
+  "alternateName": "skydive-mcp",
+  "description": "用 DiveTap 在 Codex 会话里调用 OpenAI Skydive 操作 Mac 桌面。复用 Chrome 标签页，完成后自动切回原会话。提供本地 MCP 服务、Codex 技能和命令行。",
+  "codeRepository": "https://github.com/lilwind7/skydive-mcp",
+  "url": "https://lilwind7.github.io/skydive-mcp/zh/",
   "programmingLanguage": "Swift",
   "runtimePlatform": "macOS 26+",
-  "license": "https://github.com/lilwind7/divetap/blob/main/LICENSE",
+  "license": "https://github.com/lilwind7/skydive-mcp/blob/main/LICENSE",
   "inLanguage": "zh-CN",
-  "image": "https://lilwind7.github.io/divetap/share-zh.png"
+  "image": "https://lilwind7.github.io/skydive-mcp/share-zh.png"
 }
 </script>
 <script defer src="../site.js"></script>
@@ -46,7 +47,7 @@
 <div class="frame">
 <header>
 <div class="brand"><div class="logo"></div>DiveTap</div>
-<nav><a href="https://github.com/lilwind7/divetap/blob/main/docs/usage.zh-CN.md" class="doc">文档</a><a lang="en" href="../">English</a><a href="https://github.com/lilwind7/divetap" class="star"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="m12 2 3.12 6.43 7.08.99-5.15 5 1.24 7.08L12 18.11 5.71 21.5l1.24-7.08-5.15-5 7.08-.99Z"/></svg><span>GitHub Star</span></a></nav>
+<nav><a href="https://github.com/lilwind7/skydive-mcp/blob/main/docs/usage.zh-CN.md" class="doc">文档</a><a lang="en" href="../">English</a><a href="https://github.com/lilwind7/skydive-mcp" class="star"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="m12 2 3.12 6.43 7.08.99-5.15 5 1.24 7.08L12 18.11 5.71 21.5l1.24-7.08-5.15-5 7.08-.99Z"/></svg><span>GitHub Star</span></a></nav>
 </header>
 <div class="intro">
 <div class="pitch">
@@ -55,7 +56,7 @@
 <p>在对话里交代桌面任务。<br>每一步完成后，自动带着结果切回原会话。</p>
 <div class="buttons">
 <a href="#install" class="primary"><span>安装 DiveTap</span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
-<a href="https://github.com/lilwind7/divetap/blob/main/docs/verification.md" class="secondary" aria-haspopup="dialog"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5c0-1.15 1.2-1.74 2.18-1.18l12 7c.9.5.9 1.85 0 2.36l-12 7C7.2 20.74 6 20.15 6 19Z"/></svg><span>播放演示</span></a>
+<a href="https://github.com/lilwind7/skydive-mcp/blob/main/docs/verification.md" class="secondary" aria-haspopup="dialog"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5c0-1.15 1.2-1.74 2.18-1.18l12 7c.9.5.9 1.85 0 2.36l-12 7C7.2 20.74 6 20.15 6 19Z"/></svg><span>播放演示</span></a>
 </div>
 </div>
 <div class="art" aria-hidden="true"><div class="tile"><div class="logo"></div></div>
@@ -129,12 +130,12 @@
 <div><div class="eyebrow"><i></i>快速开始</div>
 <h2>复制到 Codex 安装</h2>
 <p>先跑离线演示，不消耗 Skydive 额度。</p>
-<details><summary>环境要求与隐私</summary><p>需要 macOS 26+、Xcode 26 或兼容的命令行工具、 <a href="https://developers.openai.com/codex/cli/">Codex CLI</a> 和 <a href="https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac">已在 ChatGPT 启用的 Skydive</a>。</p><p>真实任务会操作桌面并消耗 Skydive 额度。请收起敏感窗口并在场监督。 <a href="https://github.com/lilwind7/divetap/blob/main/SECURITY.md">安全说明 ↗</a></p></details></div>
-<div><div class="snippet"><div class="snippet-bar">CODEX <button id="copy" hidden data-ok="已复制 ✓" data-manual="请手动复制">复制提示词</button></div><code id="prompt">从 GitHub 的 lilwind7/divetap 安装 DiveTap 到我的 Codex。先检查 scripts/setup.sh，再执行 make install。只运行 doctor 和离线 demo，不改系统权限。</code></div>
-<a href="https://github.com/lilwind7/divetap/blob/main/README.zh-CN.md#安装">手动安装 ↗</a></div>
+<details><summary>环境要求与隐私</summary><p>需要 macOS 26+、Xcode 26 或兼容的命令行工具、 <a href="https://developers.openai.com/codex/cli/">Codex CLI</a> 和 <a href="https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac">已在 ChatGPT 启用的 Skydive</a>。</p><p>真实任务会操作桌面并消耗 Skydive 额度。请收起敏感窗口并在场监督。 <a href="https://github.com/lilwind7/skydive-mcp/blob/main/SECURITY.md">安全说明 ↗</a></p></details></div>
+<div><div class="snippet"><div class="snippet-bar">CODEX <button id="copy" hidden data-ok="已复制 ✓" data-manual="请手动复制">复制提示词</button></div><code id="prompt">从 GitHub 的 lilwind7/skydive-mcp 安装 DiveTap 到我的 Codex。先检查 scripts/setup.sh，再执行 make install。只运行 doctor 和离线 demo，不改系统权限。</code></div>
+<a href="https://github.com/lilwind7/skydive-mcp/blob/main/README.zh-CN.md#安装">手动安装 ↗</a></div>
 </div>
 </section>
 </main>
-<footer class="wrap"><a class="brand" href="./"><img src="../icon.png" alt="" width="37" height="37">DiveTap</a><span>独立开源项目，与 OpenAI 无隶属关系。</span><a href="https://github.com/lilwind7/divetap/releases">版本记录 ↗</a></footer>
+<footer class="wrap"><a class="brand" href="./"><img src="../icon.png" alt="" width="37" height="37">DiveTap</a><span>独立开源项目，与 OpenAI 无隶属关系。</span><a href="https://github.com/lilwind7/skydive-mcp/releases">版本记录 ↗</a></footer>
 </body>
 </html>

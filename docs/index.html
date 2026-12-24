@@ -4,21 +4,21 @@
 <meta charset="utf-8">
 <meta name="theme-color" content="#050914">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DiveTap — OpenAI Skydive MCP server for Codex on macOS</title>
-<meta name="description" content="Run a Mac UI task in Skydive from your Codex chat. Get the result back in the same thread, reuse Chrome tabs and recover interrupted tasks. Open source, written in Swift.">
-<link rel="canonical" href="https://lilwind7.github.io/divetap/">
-<link rel="alternate" hreflang="en" href="https://lilwind7.github.io/divetap/">
-<link rel="alternate" hreflang="zh-CN" href="https://lilwind7.github.io/divetap/zh/">
-<link rel="alternate" hreflang="x-default" href="https://lilwind7.github.io/divetap/">
+<title>Skydive MCP — DiveTap</title>
+<meta name="description" content="Use OpenAI Skydive from Codex on your Mac. DiveTap is a local MCP server that reuses Chrome tabs and returns each desktop result to the same chat.">
+<link rel="canonical" href="https://lilwind7.github.io/skydive-mcp/">
+<link rel="alternate" hreflang="en" href="https://lilwind7.github.io/skydive-mcp/">
+<link rel="alternate" hreflang="zh-CN" href="https://lilwind7.github.io/skydive-mcp/zh/">
+<link rel="alternate" hreflang="x-default" href="https://lilwind7.github.io/skydive-mcp/">
 <link rel="icon" href="./icon.png" type="image/png">
 <link rel="stylesheet" href="./site.css">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="DiveTap">
-<meta property="og:title" content="DiveTap — OpenAI Skydive MCP server for Codex on macOS">
-<meta property="og:description" content="Run a Mac UI task in Skydive from your Codex chat. Get the result back in the same thread, reuse Chrome tabs and recover interrupted tasks. Open source, written in Swift.">
+<meta property="og:title" content="Skydive MCP — DiveTap">
+<meta property="og:description" content="Use OpenAI Skydive from Codex on your Mac. DiveTap is a local MCP server that reuses Chrome tabs and returns each desktop result to the same chat.">
 <meta property="og:locale" content="en_US">
-<meta property="og:url" content="https://lilwind7.github.io/divetap/">
-<meta property="og:image" content="https://lilwind7.github.io/divetap/share.png">
+<meta property="og:url" content="https://lilwind7.github.io/skydive-mcp/">
+<meta property="og:image" content="https://lilwind7.github.io/skydive-mcp/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="DiveTap — Call Skydive. Stay in Codex.">
@@ -28,14 +28,15 @@
   "@context": "https://schema.org",
   "@type": "SoftwareSourceCode",
   "name": "DiveTap",
-  "description": "Run a Mac UI task in Skydive from your Codex chat. Get the result back in the same thread, reuse Chrome tabs and recover interrupted tasks. Open source, written in Swift.",
-  "codeRepository": "https://github.com/lilwind7/divetap",
-  "url": "https://lilwind7.github.io/divetap/",
+  "alternateName": "skydive-mcp",
+  "description": "Use OpenAI Skydive from Codex on your Mac. DiveTap is a local MCP server that reuses Chrome tabs and returns each desktop result to the same chat.",
+  "codeRepository": "https://github.com/lilwind7/skydive-mcp",
+  "url": "https://lilwind7.github.io/skydive-mcp/",
   "programmingLanguage": "Swift",
   "runtimePlatform": "macOS 26+",
-  "license": "https://github.com/lilwind7/divetap/blob/main/LICENSE",
+  "license": "https://github.com/lilwind7/skydive-mcp/blob/main/LICENSE",
   "inLanguage": "en",
-  "image": "https://lilwind7.github.io/divetap/share.png"
+  "image": "https://lilwind7.github.io/skydive-mcp/share.png"
 }
 </script>
 <script defer src="./site.js"></script>
@@ -46,7 +47,7 @@
 <div class="frame">
 <header>
 <div class="brand"><div class="logo"></div>DiveTap</div>
-<nav><a href="https://github.com/lilwind7/divetap/blob/main/docs/usage.md" class="doc">Docs</a><a lang="zh-CN" href="zh/">简体中文</a><a href="https://github.com/lilwind7/divetap" class="star"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="m12 2 3.12 6.43 7.08.99-5.15 5 1.24 7.08L12 18.11 5.71 21.5l1.24-7.08-5.15-5 7.08-.99Z"/></svg><span>Star on GitHub</span></a></nav>
+<nav><a href="https://github.com/lilwind7/skydive-mcp/blob/main/docs/usage.md" class="doc">Docs</a><a lang="zh-CN" href="zh/">简体中文</a><a href="https://github.com/lilwind7/skydive-mcp" class="star"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="m12 2 3.12 6.43 7.08.99-5.15 5 1.24 7.08L12 18.11 5.71 21.5l1.24-7.08-5.15-5 7.08-.99Z"/></svg><span>Star on GitHub</span></a></nav>
 </header>
 <div class="intro">
 <div class="pitch">
@@ -55,7 +56,7 @@
 <p>Give Skydive a desktop task. Get the result back in the same Codex chat.</p>
 <div class="buttons">
 <a href="#install" class="primary"><span>Install DiveTap</span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
-<a href="https://github.com/lilwind7/divetap/blob/main/docs/verification.md" class="secondary" aria-haspopup="dialog"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5c0-1.15 1.2-1.74 2.18-1.18l12 7c.9.5.9 1.85 0 2.36l-12 7C7.2 20.74 6 20.15 6 19Z"/></svg><span>Play demo</span></a>
+<a href="https://github.com/lilwind7/skydive-mcp/blob/main/docs/verification.md" class="secondary" aria-haspopup="dialog"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5c0-1.15 1.2-1.74 2.18-1.18l12 7c.9.5.9 1.85 0 2.36l-12 7C7.2 20.74 6 20.15 6 19Z"/></svg><span>Play demo</span></a>
 </div>
 </div>
 <div class="art" aria-hidden="true"><div class="tile"><div class="logo"></div></div>
@@ -129,12 +130,12 @@
 <div><div class="eyebrow"><i></i>QUICK START</div>
 <h2>Paste into Codex.</h2>
 <p>The offline check uses no Skydive allowance.</p>
-<details><summary>Requirements & privacy</summary><p>You’ll need macOS 26+, Xcode 26 or compatible command line tools, the <a href="https://developers.openai.com/codex/cli/">Codex CLI</a> and <a href="https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac">Skydive set up in ChatGPT</a>.</p><p>Live tasks use your desktop and Skydive allowance. Hide sensitive windows and stay present. <a href="https://github.com/lilwind7/divetap/blob/main/SECURITY.md">Security ↗</a></p></details></div>
-<div><div class="snippet"><div class="snippet-bar">CODEX <button id="copy" hidden data-ok="Copied ✓" data-manual="Select and copy">Copy prompt</button></div><code id="prompt">Install DiveTap from GitHub (lilwind7/divetap) for my Codex account. Review scripts/setup.sh before running make install. Run only the doctor check and offline demo. Leave system permissions unchanged.</code></div>
-<a href="https://github.com/lilwind7/divetap#quick-start">Manual install ↗</a></div>
+<details><summary>Requirements & privacy</summary><p>You’ll need macOS 26+, Xcode 26 or compatible command line tools, the <a href="https://developers.openai.com/codex/cli/">Codex CLI</a> and <a href="https://help.openai.com/en/articles/20001745-using-skydive-on-your-mac">Skydive set up in ChatGPT</a>.</p><p>Live tasks use your desktop and Skydive allowance. Hide sensitive windows and stay present. <a href="https://github.com/lilwind7/skydive-mcp/blob/main/SECURITY.md">Security ↗</a></p></details></div>
+<div><div class="snippet"><div class="snippet-bar">CODEX <button id="copy" hidden data-ok="Copied ✓" data-manual="Select and copy">Copy prompt</button></div><code id="prompt">Install DiveTap from GitHub (lilwind7/skydive-mcp) for my Codex account. Review scripts/setup.sh before running make install. Run only the doctor check and offline demo. Leave system permissions unchanged.</code></div>
+<a href="https://github.com/lilwind7/skydive-mcp#quick-start">Manual install ↗</a></div>
 </div>
 </section>
 </main>
-<footer class="wrap"><a class="brand" href="./"><img src="./icon.png" alt="" width="37" height="37">DiveTap</a><span>Independent open source project. Unaffiliated with OpenAI.</span><a href="https://github.com/lilwind7/divetap/releases">Releases ↗</a></footer>
+<footer class="wrap"><a class="brand" href="./"><img src="./icon.png" alt="" width="37" height="37">DiveTap</a><span>Independent open source project. Unaffiliated with OpenAI.</span><a href="https://github.com/lilwind7/skydive-mcp/releases">Releases ↗</a></footer>
 </body>
 </html>

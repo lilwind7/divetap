@@ -8,9 +8,9 @@ Use `$divetap` or mention Skydive in your request. Tell Codex what to do **after
 
 > Use `$divetap` to check the cart in my local preview. Two bags of coffee cost ¥99, but the cart still charges shipping. Fix the bug and retest in the same Chrome tab. Only change quantities. Don’t place an order.
 
-[![Simulated cart. Codex fixes the threshold and Skydive retests the same tab. The total drops from ¥107 to ¥99.](flow.svg)](https://lilwind7.github.io/divetap/#demo)
+[![Simulated cart. Codex fixes the threshold and Skydive retests the same tab. The total drops from ¥107 to ¥99.](flow.svg)](https://lilwind7.github.io/skydive-mcp/#demo)
 
-The [interactive demo](https://lilwind7.github.io/divetap/#demo) uses sample data. To try this workflow on your Mac, open your own test page. Skydive checks the visible UI. Codex inspects the code, makes the change and asks Skydive to check again.
+The [interactive demo](https://lilwind7.github.io/skydive-mcp/#demo) uses sample data. To try this workflow on your Mac, open your own test page. Skydive checks the visible UI. Codex inspects the code, makes the change and asks Skydive to check again.
 
 The skill puts relevant facts in `context`. A short task is easier to verify. Do not paste a conversation transcript. If the target window could contain private data, prepare a separate test case first.
 

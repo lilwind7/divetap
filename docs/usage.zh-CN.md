@@ -6,9 +6,9 @@
 
 > 用 `$divetap` 看看本地预览的购物车。两袋咖啡刚好 99 元，为什么还收运费？帮我修好，再回原标签页复测。只在预览里调整数量，不下单。
 
-[![购物车模拟演示。包邮条件修正后，两袋咖啡的合计从 107 元降到 99 元。](flow-zh.svg)](https://lilwind7.github.io/divetap/zh/#demo)
+[![购物车模拟演示。包邮条件修正后，两袋咖啡的合计从 107 元降到 99 元。](flow-zh.svg)](https://lilwind7.github.io/skydive-mcp/zh/#demo)
 
-[在线演示](https://lilwind7.github.io/divetap/zh/#demo)使用模拟数据，可以自己调整数量。实际使用时，先打开自己的测试页面。
+[在线演示](https://lilwind7.github.io/skydive-mcp/zh/#demo)使用模拟数据，可以自己调整数量。实际使用时，先打开自己的测试页面。
 
 - **Skydive 负责桌面操作。** 在 Chrome 里按指定步骤复现，带回商品小计、运费和总额。
 - **Codex 负责改代码。** 每次桌面任务完成后，DiveTap 默认切回原来的 Codex 窗口，你能继续看 Codex 定位和修复问题。

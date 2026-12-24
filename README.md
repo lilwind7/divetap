@@ -1,8 +1,8 @@
-[![DiveTap — Call Skydive. Stay in Codex.](docs/banner.png)](https://lilwind7.github.io/divetap/)
+[![DiveTap — Call Skydive. Stay in Codex.](docs/banner.png)](https://lilwind7.github.io/skydive-mcp/)
 
-[**▶ Try the demo**](https://lilwind7.github.io/divetap/#demo) · [Quick start](#quick-start) · [User guide](docs/usage.md) · [简体中文](README.zh-CN.md)
+[**▶ Try the demo**](https://lilwind7.github.io/skydive-mcp/#demo) · [Quick start](#quick-start) · [User guide](docs/usage.md) · [简体中文](README.zh-CN.md)
 
-**DiveTap** is a local MCP server for OpenAI Skydive on Mac. Ask in Codex, watch Skydive work, then return to the same chat with the result.
+**DiveTap** runs a local Skydive MCP server on your Mac. Give OpenAI Skydive a desktop task from Codex and get the result back in the same chat.
 
 > `$divetap` Our test cart still charges shipping at ¥99. Reproduce it, fix it and retest in the same Chrome tab.
 
@@ -13,7 +13,7 @@ You'll need macOS 26+, [Skydive in ChatGPT](https://help.openai.com/en/articles/
 **Paste into Codex** to install and test offline.
 
 ```text
-Install lilwind7/divetap from GitHub for my Codex account.
+Install DiveTap from GitHub (lilwind7/skydive-mcp) for my Codex account.
 Review scripts/setup.sh before running make install.
 Run only the doctor check and offline demo. Leave permissions unchanged.
 ```
@@ -22,8 +22,8 @@ Run only the doctor check and offline demo. Leave permissions unchanged.
 <summary>Install from the terminal</summary>
 
 ```sh
-git clone https://github.com/lilwind7/divetap.git
-cd divetap
+git clone https://github.com/lilwind7/skydive-mcp.git
+cd skydive-mcp
 # Review scripts/setup.sh before installing.
 make install
 ~/.local/bin/divetap doctor

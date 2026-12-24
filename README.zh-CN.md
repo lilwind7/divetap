@@ -1,8 +1,8 @@
-[![DiveTap — 让 Skydive 操作，回 Codex 继续](docs/banner-zh.png)](https://lilwind7.github.io/divetap/zh/)
+[![DiveTap — 让 Skydive 操作，回 Codex 继续](docs/banner-zh.png)](https://lilwind7.github.io/skydive-mcp/zh/)
 
-[**▶ 体验演示**](https://lilwind7.github.io/divetap/zh/#demo) · [安装](#安装) · [使用指南](docs/usage.zh-CN.md) · [English](README.md)
+[**▶ 体验演示**](https://lilwind7.github.io/skydive-mcp/zh/#demo) · [安装](#安装) · [使用指南](docs/usage.zh-CN.md) · [English](README.md)
 
-**DiveTap** 是连接 Codex 与 OpenAI Skydive 的本地 MCP 服务。在对话里交代 Mac 桌面任务，每一步完成后自动带着结果切回原会话。
+**DiveTap** 是运行在 Mac 上的本地 Skydive MCP 服务。在 Codex 里让 OpenAI Skydive 操作桌面，每步完成后自动带着结果切回原会话。
 
 > `$divetap` 本地预览里，购物车满 99 元还收运费。帮我复现、修好，再回到原来的 Chrome 标签页验一遍。
 
@@ -13,7 +13,7 @@
 **复制到 Codex**，安装后先做离线检查。
 
 ```text
-从 GitHub 的 lilwind7/divetap 安装 DiveTap 到我的 Codex。
+从 GitHub 的 lilwind7/skydive-mcp 安装 DiveTap 到我的 Codex。
 先检查 scripts/setup.sh，再执行 make install。
 只运行 doctor 和离线 demo，不改系统权限。
 ```
@@ -22,8 +22,8 @@
 <summary>在终端手动安装</summary>
 
 ```sh
-git clone https://github.com/lilwind7/divetap.git
-cd divetap
+git clone https://github.com/lilwind7/skydive-mcp.git
+cd skydive-mcp
 # 安装前先检查 scripts/setup.sh
 make install
 ~/.local/bin/divetap doctor
