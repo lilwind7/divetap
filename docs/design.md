@@ -33,6 +33,8 @@ See [MIT notices](../THIRD_PARTY_NOTICES.md). Skydive, ChatGPT and Codex are sep
 
 ## Trade-offs
 
+Chrome's first scriptable window can report an index above one. DiveTap compares the first window ID with the selected ID before raising a window and during preflight. On an index conflict, the focused standard window must uniquely match the selected window's bounds. Coordinates stay in memory. A different window ID always vetoes dispatch.
+
 - The Accessibility window must match a unique normal WindowServer window by bounds. Matching uses no chat titles or transcript. A work app named by `focus_app` is raised only for a new dispatch. When a work process is known, the return accepts that process or signed Skydive in front. An idle timer alone cannot distinguish desktop automation from manual input.
 - The bridge requires a configured Skydive account. Optional launch relies on the existing signed ChatGPT app, a visible sidebar and a recognized English or Simplified Chinese button. It does not sign in, start voice deliberately, read tokens, call a private network API or bundle Skydive.
 - Before typing, a busy app is left alone. If a busy indicator appears while preparing DiveTap's own draft, the bridge waits briefly only while the exact draft and focus are intact. A change to the native task floor still blocks submission. Cleanup before Return requires the full unchanged text, an idle signed app and an exact selection.

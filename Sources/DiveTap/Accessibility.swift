@@ -20,6 +20,16 @@ extension AXUIElement {
         return (raw as! AX)
     }
 
+    var windowFrame: CGRect? {
+        var frame = CGRect.zero
+        guard let origin = read("Position"), let size = read("Size"),
+            CFGetTypeID(origin) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID(),
+            AXValueGetValue(origin as! AXValue, .cgPoint, &frame.origin),
+            AXValueGetValue(size as! AXValue, .cgSize, &frame.size), !frame.isEmpty
+        else { return nil }
+        return frame.integral
+    }
+
     func press() -> Bool {
         flag("Enabled") && AXUIElementPerformAction(self, kAXPressAction as CFString) == .success
     }

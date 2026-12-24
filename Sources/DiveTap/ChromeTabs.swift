@@ -8,6 +8,32 @@ struct ChromePosition: Codable, Equatable {
     let tab: String
 }
 
+/// Chrome's index property can count auxiliary windows omitted by its
+/// scriptable window list. An index alone can neither identify nor veto a tab.
+enum ChromeFront {
+    static func matches(_ expected: String?, first: String?) throws -> Bool {
+        guard let expected, !expected.isEmpty, let first, !first.isEmpty else { throw BrowserPicker.unreadable }
+        return expected == first
+    }
+
+    static func check(expected: String?, first: String?, index: Int32, focused: () throws -> Bool) throws {
+        guard try matches(expected, first: first) else { throw BrowserPicker.windowChanged }
+        if index == 1 { return }
+        guard index > 1, try focused() else { throw BrowserPicker.windowUnverified }
+    }
+
+    // The Apple Event type 'qdrt' is a native QuickDraw Rect: top, left,
+    // bottom, right. Copy into aligned storage, including on secondary screens.
+    static func bounds(_ data: Data) -> CGRect? {
+        guard data.count == 8 else { return nil }
+        var edges = [Int16](repeating: 0, count: 4)
+        _ = edges.withUnsafeMutableBytes { data.copyBytes(to: $0) }
+        let v = edges.map(Int.init)
+        guard v[2] > v[0], v[3] > v[1] else { return nil }
+        return CGRect(x: v[1], y: v[0], width: v[3] - v[1], height: v[2] - v[0])
+    }
+}
+
 /// Chrome tab IDs survive navigation and reordering, but may be recycled
 /// after a browser restart. Bind the ID to the process generation and origin.
 struct ChromeTab: Codable, Equatable {
@@ -160,16 +186,40 @@ struct ChromeTabs {
         return digest(id)
     }
 
-    func position() throws -> ChromePosition {
+    private func firstWindowID() throws -> Descriptor {
         let first = try specifier("cwin", by: "indx", value: Descriptor(int32: 1))
-        let id = try get("ID  ", of: first)
+        return try get("ID  ", of: first)
+    }
+
+    private func checkFront(_ id: Descriptor, window: Descriptor) throws {
+        try ChromeFront.check(
+            expected: id.stringValue, first: firstWindowID().stringValue,
+            index: get("pidx", of: window).int32Value
+        ) {
+            let rect = try get("pbnd", of: window)
+            let root = AXUIElementCreateApplication(app.processIdentifier)
+            AXUIElementSetMessagingTimeout(root, 0.2)
+            guard rect.descriptorType == code("qdrt"), let frame = ChromeFront.bounds(rect.data),
+                let focused = root.element("FocusedWindow") ?? root.element("MainWindow"),
+                focused.string("Subrole") == "AXStandardWindow", !focused.flag("Modal"),
+                focused.read("Minimized") as? Bool == false, focused.windowFrame == frame,
+                let windows = root.read("Windows") as? [AX]
+            else { return false }
+            let peers = windows.filter { $0.string("Subrole") == "AXStandardWindow" && $0.windowFrame == frame }
+            guard peers.count == 1, CFEqual(peers[0], focused) else { return false }
+            // The cross-check takes several reads. Reject a switch during them.
+            return try ChromeFront.matches(id.stringValue, first: firstWindowID().stringValue)
+        }
+    }
+
+    func position() throws -> ChromePosition {
+        let id = try firstWindowID()
         guard let raw = id.stringValue, !raw.isEmpty else { throw BrowserPicker.unreadable }
         let window = try specifier("cwin", by: "ID  ", value: id)
         guard try usable(window) else { throw BrowserPicker.windowChanged }
         let tab = try activeID(window)
-        guard try get("pidx", of: window).int32Value == 1, try activeID(window) == tab else {
-            throw BrowserPicker.tabChanged
-        }
+        try checkFront(id, window: window)
+        guard try activeID(window) == tab else { throw BrowserPicker.tabChanged }
         return ChromePosition(window: digest(raw), tab: tab)
     }
 
@@ -215,16 +265,16 @@ struct ChromeTabs {
     }
 
     fileprivate func activeTab(_ process: CodexWindow.WorkProcess) throws -> (ChromeTab, String)? {
-        let first = try specifier("cwin", by: "indx", value: Descriptor(int32: 1))
-        let window = try specifier("cwin", by: "ID  ", value: get("ID  ", of: first))
+        let windowID = try firstWindowID()
+        let window = try specifier("cwin", by: "ID  ", value: windowID)
         guard try usable(window) else { return nil }
         let tab = try property("acTa", of: window)
         guard let id = try get("ID  ", of: tab).stringValue,
             let raw = try get("URL ", of: tab).stringValue, let url = BrowserTarget.address(raw),
             let anchor = ChromeTab(process: process, id: id, address: url),
-            try get("ID  ", of: tab).stringValue == id,
-            try get("pidx", of: window).int32Value == 1
+            try get("ID  ", of: tab).stringValue == id
         else { return nil }
+        try checkFront(windowID, window: window)
         return (anchor, digest(url))
     }
 
@@ -325,9 +375,9 @@ struct ChromeTabs {
     // reference never permits a different window or a same-URL replacement.
     private func confirm(_ plan: Plan) throws {
         let window = try specifier("cwin", by: "ID  ", value: plan.windowID)
-        guard !app.isTerminated, !app.isHidden, try usable(window),
-            try get("pidx", of: window).int32Value == 1
+        guard !app.isTerminated, !app.isHidden, try usable(window)
         else { throw BrowserPicker.windowChanged }
+        try checkFront(plan.windowID, window: window)
         guard let (expected, rule) = plan.binding else { return }
         let active = try property("acTa", of: window)
         guard let id = try get("ID  ", of: active).stringValue else { throw BrowserPicker.unreadable }
@@ -337,8 +387,8 @@ struct ChromeTabs {
         guard let value = try get(field, of: active).stringValue else { throw BrowserPicker.unreadable }
         try rule.check(id: id, value: value)
         // A switch can occur during any property read, even without a timeout.
+        try checkFront(plan.windowID, window: window)
         guard try get("ID  ", of: active).stringValue == expected else { throw BrowserPicker.tabChanged }
-        guard try get("pidx", of: window).int32Value == 1 else { throw BrowserPicker.windowChanged }
     }
 
     func select(_ intent: BrowserIntent) throws -> BrowserSelection {
@@ -358,7 +408,10 @@ struct ChromeTabs {
             }
             try setIndex(.tab, index, of: window)
         }
-        if try recovery.read({ try get("pidx", of: window).int32Value }) != 1 {
+        // Never raise a window that is already first just because pidx disagrees.
+        if try !recovery.read({
+            try ChromeFront.matches(plan.windowID.stringValue, first: firstWindowID().stringValue)
+        }) {
             try setIndex(.window, 1, of: window)
         }
         let root = AXUIElementCreateApplication(pid)
@@ -383,6 +436,7 @@ struct ChromeTabs {
                     return false
                 } catch let error as Problem
                     where error == BrowserPicker.windowChanged || error == BrowserPicker.tabChanged
+                    || error == BrowserPicker.windowUnverified
                 {
                     failure = error
                 }

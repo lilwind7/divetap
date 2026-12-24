@@ -24,6 +24,8 @@
 - `browser_selection_failed` 表示无法确认选中了目标窗口或标签。`browser_changed` 表示辅助功能无法复核选中的目标。
 - `browser_object_unavailable` 表示 Chrome 对象失效，重新查找后仍无法确认。
 - `browser_window_changed` 或 `browser_tab_changed` 表示目标窗口或活动标签不再匹配。相同网址的其他标签也会被拦截。
+- `browser_window_unverified` 表示 Chrome 的窗口序号与首窗标识矛盾，系统也无法唯一确认目标窗口。请保持目标窗口可见，避免多个窗口完全重叠。
+- `browser_tab_unavailable` 表示当前连接无法用旧回执确认原标签。重启 MCP 后，先核对现有标签的准确网址或标题，成功后沿用新回执。
 - `browser_origin_changed` 表示原标签的协议、主机或端口不再匹配。
 - `browser_target_changed` 表示网址或标题已经不符合要求。
 - `browser_tab_not_found` 表示可访问的标签里没有精确匹配项。继续同一个流程时，优先用上次成功返回的 `browser_from`。要找另一个已打开的页面，请核对它当前的网址或标题。仅知道入口地址时，不能假设页面已经打开。

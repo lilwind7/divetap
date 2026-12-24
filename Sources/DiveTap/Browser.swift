@@ -31,6 +31,10 @@ enum BrowserPicker {
         "browser_window_changed",
         "The selected Chrome window is no longer the front usable window. No task sent. Confirm the original window."
     )
+    static let windowUnverified = Problem(
+        "browser_window_unverified",
+        "Chrome window order is inconsistent and the focused window could not be verified. No task sent. Keep the intended window visible."
+    )
     static let tabChanged = Problem(
         "browser_tab_changed",
         "The active Chrome tab ID changed. No task sent. Confirm the intended tab, even if the URL looks the same."

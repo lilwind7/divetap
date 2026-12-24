@@ -53,12 +53,7 @@ extension CodexWindow {
         guard let window = root.element("FocusedWindow") ?? root.element("MainWindow"),
             window.string("Role") == "AXWindow", window.string("Subrole") == "AXStandardWindow",
             window.read("Minimized") as? Bool == false, !window.flag("Modal"),
-            let origin = window.read("Position"), let size = window.read("Size"),
-            CFGetTypeID(origin) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID()
-        else { return nil }
-        var frame = CGRect.zero
-        guard AXValueGetValue(origin as! AXValue, .cgPoint, &frame.origin),
-            AXValueGetValue(size as! AXValue, .cgSize, &frame.size), !frame.isEmpty,
+            let frame = window.windowFrame,
             let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]]
         else { return nil }
@@ -67,7 +62,7 @@ extension CodexWindow {
                 item[kCGWindowLayer as String] as? Int == 0,
                 let bounds = item[kCGWindowBounds as String] as? NSDictionary,
                 let rect = CGRect(dictionaryRepresentation: bounds),
-                frame.integral == rect.integral
+                frame == rect.integral
             else { return nil }
             return item[kCGWindowNumber as String] as? CGWindowID
         }

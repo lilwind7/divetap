@@ -69,6 +69,8 @@ Browser errors with `sent: false` occur before dispatch. There is no new Skydive
 | `browser_selection_failed` | Check which window or tab is selected. |
 | `browser_object_unavailable` | Chrome lost a reference. Check that the original tab still exists. |
 | `browser_window_changed` or `browser_tab_changed` | Confirm the original window or active tab. A different tab with the same URL is still a different target. |
+| `browser_window_unverified` | Chrome's window order conflicts with its first window ID and macOS could not uniquely confirm the focused window. Keep the intended window visible and distinguish it from overlapping windows. |
+| `browser_tab_unavailable` | The original receipt cannot identify a usable tab in this connection. After restarting MCP, confirm the current exact URL or title once, then continue with the new receipt. |
 | `browser_origin_changed` | Check the scheme, host and port of the original tab. |
 | `browser_target_changed` | Check the exact URL or title. |
 | `browser_changed` | The accessibility fallback could not confirm the selection. |

@@ -6,6 +6,79 @@ import XCTest
 final class BrowserTests: XCTestCase {
     private let page = "https://example.test/build/4?team=a#preview"
 
+    func testChromeAuxiliaryWindowOffsetsIndexWithoutChangingFirstWindow() throws {
+        var checks = 0
+        for index: Int32 in [1, 2, 3] {
+            try ChromeFront.check(expected: "42", first: "42", index: index) {
+                checks += 1
+                return true
+            }
+        }
+        XCTAssertEqual(checks, 2)
+        XCTAssertTrue(try ChromeFront.matches("42", first: "42"))
+        XCTAssertFalse(try ChromeFront.matches("42", first: "43"))
+    }
+
+    func testChromeFrontNeverSubstitutesAnotherWindowOrIgnoresMissingEvidence() {
+        for index: Int32 in [1, 2] {
+            XCTAssertThrowsError(
+                try ChromeFront.check(expected: "42", first: "43", index: index) {
+                    XCTFail("The focused frame cannot override a different ID")
+                    return true
+                }
+            ) { XCTAssertEqual($0 as? Problem, BrowserPicker.windowChanged) }
+        }
+        for id in [nil, ""] as [String?] {
+            XCTAssertThrowsError(try ChromeFront.matches("42", first: id))
+            XCTAssertThrowsError(try ChromeFront.matches(id, first: "42"))
+        }
+        for index: Int32 in [0, -1, 2] {
+            XCTAssertThrowsError(
+                try ChromeFront.check(expected: "42", first: "42", index: index) { index != 2 }
+            ) { XCTAssertEqual($0 as? Problem, BrowserPicker.windowUnverified) }
+        }
+        XCTAssertEqual(BrowserPicker.windowUnverified.output["sent"] as? Bool, false)
+    }
+
+    func testChromeWindowBoundsHandleSecondaryDisplayAndRejectMalformedRectangles() {
+        func rect(_ edges: [Int16]) -> CGRect? {
+            edges.withUnsafeBytes { ChromeFront.bounds(Data($0)) }
+        }
+        XCTAssertEqual(rect([-100, -1500, 800, -200]), CGRect(x: -1500, y: -100, width: 1300, height: 900))
+        XCTAssertNil(rect([1, 2, 3]))
+        XCTAssertNil(rect([20, 20, 20, 30]))
+        XCTAssertNil(rect([10, 50, 20, 30]))
+    }
+
+    func testFrontWindowMismatchAtCommitVetoesDispatchEvenWithIndexOne() throws {
+        for change in [false, true] {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let fake = Fake()
+            var switched = false
+            fake.beforeCommit = { switched = change }
+            fake.selectBrowser = { _ in
+                BrowserSelection(outcome: .tab, app: nil) {
+                    try ChromeFront.check(expected: "42", first: switched ? "43" : "42", index: switched ? 1 : 2) {
+                        true
+                    }
+                    return true
+                }
+            }
+            let runner = Runner(ledger: try Ledger(root: dir), source: fake, desktop: fake)
+            let request = try Request(["task": "Read heading", "browser_url": page, "wait_seconds": 0])
+            if change {
+                XCTAssertThrowsError(try runner.run(request)) {
+                    XCTAssertEqual($0 as? Problem, BrowserPicker.windowChanged)
+                }
+            } else {
+                XCTAssertEqual(try runner.run(request)["browser"] as? String, "tab_reused")
+            }
+            XCTAssertEqual(fake.count, change ? 0 : 1)
+            XCTAssertEqual(runner.ledger.tickets.count, fake.count)
+        }
+    }
+
     private func reply(error: Int32 = 0, value: String? = nil) -> NSAppleEventDescriptor {
         let event = NSAppleEventDescriptor(
             eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(kAEGetData),
