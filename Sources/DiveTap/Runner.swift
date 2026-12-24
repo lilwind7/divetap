@@ -2,6 +2,9 @@ import Foundation
 
 /// A single path for the CLI, MCP, the live lab and the offline tests.
 struct Runner {
+    // Native indexing can lag the desktop handoff. Keep the original receipt
+    // and focus target through one full supported wait, even across short polls.
+    static let recordGrace: Double = 45
     let ledger: Ledger
     let source: TaskSource
     let desktop: Desktop
@@ -110,7 +113,7 @@ struct Runner {
             if ["active", "running", "pending", "queued"].contains(task.state) {
                 throw Problem("busy", "Another task is active. Wait for Skydive to finish.")
             }
-        } else if now() - last.created < 30 {
+        } else if now() - last.created < Self.recordGrace {
             throw Problem(
                 "in_flight",
                 "An earlier handoff is still unconfirmed. Check the original receipt before continuing.")
@@ -186,7 +189,7 @@ struct Runner {
                     default:
                         return uncertain(ticket, code: "unknown_native_state", start: start)
                     }
-                } else if now() - ticket.created > 12 {
+                } else if now() - ticket.created >= Self.recordGrace {
                     return uncertain(ticket, code: "no_matching_record", start: start)
                 }
                 if clockNow() >= deadline { break }

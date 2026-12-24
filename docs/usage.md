@@ -52,7 +52,7 @@ Ask for the page you want, for example “Check the build status in the Chrome t
 }
 ```
 
-- **Continue in Chrome.** When a successful result includes `browser_from`, pass that value as `browser_from` (CLI `--browser-from ID`) on the next step in that tab. Omit the URL and title selectors. Name the expected page and action, even when following a receipt. The browser process, tab ID, scheme, host and port must still match. The path, query, fragment and title can change. The reference is local to the original MCP connection or CLI scope, subject to the receipt's 24-hour lifetime. It requires existing Chrome Automation permission. A missing tab, changed origin or stale reference stops the step. Resolve the current page with an exact selector before continuing. Never open a replacement to recover from a failed lookup.
+- **Continue in Chrome.** When a successful result includes `browser_from`, pass that value as `browser_from` (CLI `--browser-from ID`) on the next step in that tab. Omit the URL and title selectors. Name the expected page and action, even when following a receipt. The browser process, tab ID, scheme, host and port must still match. The path, query, fragment and title may change even while DiveTap prepares the handoff. Explicit URL and title selectors stay exact. The reference is local to the original MCP connection or CLI scope, subject to the receipt's 24-hour lifetime. It requires existing Chrome Automation permission. A missing tab, changed origin or stale reference stops the step. Resolve the current page with an exact selector before continuing. Never open a replacement to recover from a failed lookup.
 - **Known open page.** Use `browser_url` or `browser_title` (CLI `--browser-url` or `--browser-title`). Supply just one. It must match an existing tab. A URL must use HTTP or HTTPS without credentials. Scheme and host case, default ports and an empty root path are normalized. Path, query and fragment still matter. Titles match exactly. The selected tab wins a tie. Otherwise an ambiguous or missing selector stops the handoff. Use `browser_tab_ambiguous` or `browser_tab_not_found` to resolve the target before trying again.
 - **Ordinary visit.** Name the running browser with `focus_app` or set `reuse_browser: true` (`--reuse-browser`) for the default browser. DiveTap also recognizes common Chrome, Safari and browser requests. Put one destination URL in `task` with `mode: "act"` for authorized navigation. DiveTap looks for an open match first. When only a window matches, it asks Skydive to check existing tabs and use at most one new tab there if necessary. For a read-only check with a recognized URL, an existing match is required.
 - **Separate window or tab.** Only when the user asks, set `reuse_browser: false` (`--no-browser-reuse`), omit the selectors and describe the desired new window or tab in the task.
@@ -61,13 +61,17 @@ Ask for the page you want, for example “Check the build status in the Chrome t
 
 Chrome can match background tab URLs in normal, non-minimized windows when macOS already allows Automation. Otherwise DiveTap uses Accessibility to check the selected page in each eligible window and native tab titles when exposed. Other recognized browsers use this fallback. If an inactive tab cannot be matched, select it manually or try its exact title. Do not put secrets in selectors. A preview prints the planned instructions without inspecting your browser.
 
-Browser errors with `sent: false` occur before dispatch. There is no new Skydive receipt to poll. The browser may already have switched tabs. Chrome Automation retries one timed-out read per selection, including the final check. It never retries a write or a Skydive task.
+Browser errors with `sent: false` occur before dispatch. There is no new Skydive receipt to poll. The browser may already have switched tabs. DiveTap briefly waits for Chrome to settle. Per selection it allows one timeout retry and one fresh lookup for a lost Chrome reference, including during the final check. It never retries a write or a Skydive task.
 
 | Code | What to check |
 | --- | --- |
 | `browser_read_timeout` or `browser_read_failed` | Chrome did not answer reliably. Check responsiveness and Automation access. |
 | `browser_selection_failed` | Check which window or tab is selected. |
-| `browser_changed` | Confirm the target again. The selection no longer matches. |
+| `browser_object_unavailable` | Chrome lost a reference. Check that the original tab still exists. |
+| `browser_window_changed` or `browser_tab_changed` | Confirm the original window or active tab. A different tab with the same URL is still a different target. |
+| `browser_origin_changed` | Check the scheme, host and port of the original tab. |
+| `browser_target_changed` | Check the exact URL or title. |
+| `browser_changed` | The accessibility fallback could not confirm the selection. |
 | `browser_tab_not_found` | Check the current address or title. A destination URL alone does not establish that the page is open. |
 
 ### Opening a stopped Skydive
@@ -152,7 +156,7 @@ A zero-second wait returns after dispatch and an initial lookup. If the request 
 
 | Status | Meaning and next step |
 | --- | --- |
-| `pending` | The task may be running. Wait by ID or key. |
+| `pending` | The task may be running. Wait by ID or key. The first Skydive record can take up to 45 seconds before DiveTap reports it missing. |
 | `reported` | A complete reply matched. Verify consequential work in Codex. |
 | `verified` | The named local check passed. The live lab additionally checks one specific click and the exact code. |
 | `unverified` | The reply arrived but independent proof failed or was too late. Inspect the target. |

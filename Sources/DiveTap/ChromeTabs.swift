@@ -68,10 +68,48 @@ final class ChromeEvents {
                 status = (error as NSError).code
             }
             guard read else { throw BrowserPicker.selectionFailed }
-            if status == errAENoSuchObject { throw BrowserPicker.changed }
+            if status == errAENoSuchObject { throw BrowserPicker.objectGone }
             guard status == errAETimeout else { throw BrowserPicker.unreadable }
             guard !retried else { throw BrowserPicker.readTimeout }
             retried = true
+        }
+    }
+}
+
+/// Receipt continuations bind to an origin. An explicit selector remains exact,
+/// even if the browser happens to reuse the same tab ID.
+enum ChromeGuard {
+    case follow(ChromeTab)
+    case exact(BrowserTarget)
+    case unchanged(String)
+
+    func check(id: String, value: String) throws {
+        switch self {
+        case .follow(let pin):
+            guard digest(id) == pin.idHash else { throw BrowserPicker.tabChanged }
+            guard ChromeTab(process: pin.process, id: id, address: value) == pin else {
+                throw BrowserPicker.originChanged
+            }
+        case .exact(let target):
+            guard target.matches(value) else { throw BrowserPicker.targetChanged }
+        case .unchanged(let url):
+            guard url == value else { throw BrowserPicker.targetChanged }
+        }
+    }
+}
+
+/// Share a single fresh lookup across discovery, activation and both preflight
+/// checks. Only read-only closures belong here. Never replay focus or submission.
+final class ChromeRecovery {
+    private var used = false
+
+    func read<T>(_ lookup: () throws -> T) throws -> T {
+        do {
+            return try lookup()
+        } catch let error as Problem where error == BrowserPicker.objectGone && !used {
+            used = true
+            pump(0.06)
+            return try lookup()
         }
     }
 }
@@ -98,8 +136,15 @@ struct ChromeTabs {
     }
 
     private struct Hit {
-        let window: Descriptor
+        let windowID: Descriptor
         let tab: Int
+    }
+
+    private struct Plan {
+        let windowID: Descriptor
+        let tabIndex: Int?
+        var binding: (id: String, rule: ChromeGuard)?
+        var start: ChromeStart?
     }
 
     fileprivate func activeTab(_ process: CodexWindow.WorkProcess) throws -> (ChromeTab, String)? {
@@ -116,12 +161,15 @@ struct ChromeTabs {
         return (anchor, digest(url))
     }
 
-    func select(_ intent: BrowserIntent) throws -> BrowserSelection {
-        let deadline = clockNow() + 2
-        let pid = app.processIdentifier
-        let process = (try? MacDesktop().startTime(pid)).map { CodexWindow.WorkProcess(pid: pid, launch: $0) }
+    private func locate(
+        _ intent: BrowserIntent, process: CodexWindow.WorkProcess?, deadline: Double, recovery: ChromeRecovery
+    ) throws -> Plan {
+        // Retry the same read, never restart candidate selection against a
+        // potentially different list of tabs with an identical URL.
+        func get(_ field: String, of parent: Descriptor) throws -> Descriptor {
+            try recovery.read { try self.get(field, of: parent) }
+        }
         let pin = intent.pinned
-        if let pin, pin.process != process { throw BrowserPicker.expired }
         let windows = try get("ID  ", of: all("cwin"))
         guard windows.descriptorType == typeAEList else { throw BrowserPicker.unreadable }
         guard windows.numberOfItems > 0 else { throw BrowserPicker.unavailable }
@@ -146,8 +194,8 @@ struct ChromeTabs {
             let window = try specifier("cwin", by: "ID  ", value: id)
             // Check mode before ever asking for tab metadata. Bind subsequent
             // requests by window ID so a reorder cannot change their scope.
-            guard try usable(window) else { continue }
-            if first == nil { first = window }
+            guard try recovery.read({ try usable(window) }) else { continue }
+            if first == nil { first = id }
             guard intent.target != nil || pin != nil else { break }
             let values = try get(field, of: all("CrTb", in: window))
             // An incomplete inventory cannot establish that a tab is absent.
@@ -155,7 +203,7 @@ struct ChromeTabs {
                 throw BrowserPicker.unreadable
             }
             for index in 1...values.numberOfItems where matchesTarget(values.atIndex(index)?.stringValue) {
-                let hit = Hit(window: window, tab: index)
+                let hit = Hit(windowID: id, tab: index)
                 if position == 1, try get("acTI", of: window).int32Value == index { selected = hit }
                 matches.append(hit)
             }
@@ -163,70 +211,121 @@ struct ChromeTabs {
         }
         if pin != nil, matches.isEmpty { throw BrowserPicker.expired }
         let hit = try BrowserPicker.candidate(matches, current: selected, required: intent.required)
-        guard let window = hit?.window ?? first, try usable(window) else { throw BrowserPicker.unavailable }
-        var expectedTab: String?
-        var expectedURL: String?
-        var start: ChromeStart?
+        guard let windowID = hit?.windowID ?? first else { throw BrowserPicker.unavailable }
+        let window = try specifier("cwin", by: "ID  ", value: windowID)
+        guard try recovery.read({ try usable(window) }) else { throw BrowserPicker.windowChanged }
+        var plan = Plan(windowID: windowID, tabIndex: hit?.tab)
         if let hit {
             let tab = try specifier("CrTb", by: "indx", value: Descriptor(int32: Int32(hit.tab)), in: window)
-            guard let tabID = try get("ID  ", of: tab).stringValue, !tabID.isEmpty,
-                let current = try get(field, of: tab).stringValue
+            guard let id = try get("ID  ", of: tab).stringValue, !id.isEmpty,
+                let value = try get(field, of: tab).stringValue
             else { throw BrowserPicker.unreadable }
-            guard matchesTarget(current) else { throw BrowserPicker.changed }
-            if let process {
-                let url = try field == "URL " ? current : get("URL ", of: tab).stringValue
-                let anchor = ChromeTab(process: process, id: tabID, address: url)
-                if let pin {
-                    guard anchor == pin else { throw BrowserPicker.expired }
-                    expectedURL = url
-                }
-                start = anchor.map(ChromeStart.selected)
+            let url = try field == "URL " ? value : get("URL ", of: tab).stringValue
+            let rule: ChromeGuard
+            if let pin {
+                guard let url else { throw BrowserPicker.unreadable }
+                rule = .follow(pin)
+                try rule.check(id: id, value: url)
+            } else if let target = intent.target {
+                rule = .exact(target)
+                try rule.check(id: id, value: value)
+            } else {
+                throw BrowserPicker.unreadable
             }
-            expectedTab = tabID
-            if try get("acTI", of: window).int32Value != hit.tab {
-                try setIndex(.tab, hit.tab, of: window)
+            guard try get("ID  ", of: tab).stringValue == id else { throw BrowserPicker.tabChanged }
+            plan.binding = (id, rule)
+            if let process, let anchor = ChromeTab(process: process, id: id, address: url) {
+                plan.start = .selected(anchor)
             }
         } else if let process {
             if case .url(let url) = intent.target {
-                start = .visit(process, addressHash: digest(url))
+                plan.start = .visit(process, addressHash: digest(url))
             } else {
                 let active = try property("acTa", of: window)
                 guard let id = try get("ID  ", of: active).stringValue, !id.isEmpty,
                     let url = try get("URL ", of: active).stringValue
                 else { throw BrowserPicker.unreadable }
-                expectedTab = id
-                expectedURL = url
+                plan.binding = (id, .unchanged(url))
                 if let anchor = ChromeTab(process: process, id: id, address: url) {
-                    start = .window(anchor)
+                    plan.start = .window(anchor)
                 }
             }
         }
-        if try get("pidx", of: window).int32Value != 1 { try setIndex(.window, 1, of: window) }
-        let root = AXUIElementCreateApplication(app.processIdentifier)
+        return plan
+    }
+
+    // Rebuild descriptors from the original window ID on every read. A stale
+    // reference never permits a different window or a same-URL replacement.
+    private func confirm(_ plan: Plan) throws {
+        let window = try specifier("cwin", by: "ID  ", value: plan.windowID)
+        guard !app.isTerminated, !app.isHidden, try usable(window),
+            try get("pidx", of: window).int32Value == 1
+        else { throw BrowserPicker.windowChanged }
+        guard let (expected, rule) = plan.binding else { return }
+        let active = try property("acTa", of: window)
+        guard let id = try get("ID  ", of: active).stringValue else { throw BrowserPicker.unreadable }
+        guard id == expected else { throw BrowserPicker.tabChanged }
+        let field: String
+        if case .exact(.title) = rule { field = "pnam" } else { field = "URL " }
+        guard let value = try get(field, of: active).stringValue else { throw BrowserPicker.unreadable }
+        try rule.check(id: id, value: value)
+        // A switch can occur during any property read, even without a timeout.
+        guard try get("ID  ", of: active).stringValue == expected else { throw BrowserPicker.tabChanged }
+        guard try get("pidx", of: window).int32Value == 1 else { throw BrowserPicker.windowChanged }
+    }
+
+    func select(_ intent: BrowserIntent) throws -> BrowserSelection {
+        let deadline = clockNow() + 2
+        let pid = app.processIdentifier
+        let process = (try? MacDesktop().startTime(pid)).map { CodexWindow.WorkProcess(pid: pid, launch: $0) }
+        if let pin = intent.pinned, pin.process != process { throw BrowserPicker.expired }
+        let recovery = ChromeRecovery()
+        let plan = try locate(intent, process: process, deadline: deadline, recovery: recovery)
+        let window = try specifier("cwin", by: "ID  ", value: plan.windowID)
+        if let index = plan.tabIndex, let binding = plan.binding,
+            try recovery.read({ try get("acTI", of: window).int32Value }) != index
+        {
+            let tab = try specifier("CrTb", by: "indx", value: Descriptor(int32: Int32(index)), in: window)
+            guard try recovery.read({ try get("ID  ", of: tab).stringValue }) == binding.id else {
+                throw BrowserPicker.tabChanged
+            }
+            try setIndex(.tab, index, of: window)
+        }
+        if try recovery.read({ try get("pidx", of: window).int32Value }) != 1 {
+            try setIndex(.window, 1, of: window)
+        }
+        let root = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(root, 0.2)
         if !root.flag("Frontmost") { _ = app.activate(options: []) }
-        let choice = BrowserSelection(outcome: hit == nil ? .window : .tab, app: app, chrome: start) {
-            guard !app.isTerminated, !app.isHidden, try usable(window),
-                try get("pidx", of: window).int32Value == 1
-            else { return false }
-            guard let expectedTab else { return true }
-            let active = try property("acTa", of: window)
-            guard let id = try get("ID  ", of: active).stringValue else { throw BrowserPicker.unreadable }
-            guard id == expectedTab else { return false }
-            let value = try get(expectedURL == nil ? field : "URL ", of: active).stringValue
-            guard let value else { throw BrowserPicker.unreadable }
-            guard expectedURL.map({ $0 == value }) ?? matchesTarget(value) else { return false }
-            // A slow URL read may span a tab switch, even to an identical URL.
-            if events.retried {
-                guard try get("ID  ", of: active).stringValue == expectedTab,
-                    try get("pidx", of: window).int32Value == 1
-                else { return false }
-            }
+        let choice = BrowserSelection(
+            outcome: plan.tabIndex == nil ? .window : .tab, app: app, chrome: plan.start
+        ) {
+            try recovery.read { try confirm(plan) }
             return true
         }
-        guard try until(0.5, condition: { try root.flag("Frontmost") && choice.valid() }) else {
-            throw root.flag("Frontmost") ? BrowserPicker.changed : BrowserPicker.selectionFailed
+        // Allow Chrome's activation to settle before composing. Once selected,
+        // either pre-Return check vetoes a real change immediately.
+        var stableSince: Double?
+        var failure = BrowserPicker.selectionFailed
+        let ready = try until(0.65) {
+            if root.flag("Frontmost") {
+                do {
+                    try choice.confirm()
+                    if let stableSince { return clockNow() - stableSince >= 0.04 }
+                    stableSince = clockNow()
+                    return false
+                } catch let error as Problem
+                    where error == BrowserPicker.windowChanged || error == BrowserPicker.tabChanged
+                {
+                    failure = error
+                }
+            } else {
+                failure = BrowserPicker.selectionFailed
+            }
+            stableSince = nil
+            return false
         }
+        guard ready else { throw failure }
         return choice
     }
 

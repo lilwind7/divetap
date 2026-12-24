@@ -99,6 +99,25 @@ final class FocusTests: XCTestCase {
         XCTAssertEqual(fake.count, 1)
     }
 
+    func testDelayedRecordPreservesReturnTargetAcrossPollsWithoutResubmitting() throws {
+        fake.mode = "absent"
+        let request = try step("delayed")
+        let id = try XCTUnwrap(try runner.run(request)["id"] as? String)
+        now += 20
+        let pending = try runner.result(id: id, wait: 0)
+        XCTAssertEqual(pending["status"] as? String, "pending")
+        XCTAssertEqual(pending["focus"] as? String, "pending")
+        XCTAssertTrue(restored.isEmpty)
+        now += 15
+        fake.mode = "done"
+        let answer = try runner.result(id: id, wait: 0)
+        XCTAssertEqual(answer["status"] as? String, "reported")
+        XCTAssertEqual(answer["focus"] as? String, "restored")
+        XCTAssertEqual(try runner.run(request)["reused"] as? Bool, true)
+        XCTAssertEqual(fake.count, 1)
+        XCTAssertEqual(restored, [window])
+    }
+
     func testCancellationAndLateReadsNeverStealFocus() throws {
         _ = try runner.run(step("cancel"))
         let ticket = try XCTUnwrap(runner.ledger.tickets.last)

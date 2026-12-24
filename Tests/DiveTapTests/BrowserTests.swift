@@ -37,10 +37,10 @@ final class BrowserTests: XCTestCase {
         XCTAssertEqual(attempts, 3)
     }
 
-    func testChromeNeverRepeatsWritesOrRetriesAnInvalidTarget() {
+    func testChromeEventsNeverReplayWritesOrRetryMissingObjectsInPlace() {
         for (read, code, expected) in [
             (false, errAETimeout, BrowserPicker.selectionFailed),
-            (true, errAENoSuchObject, BrowserPicker.changed),
+            (true, errAENoSuchObject, BrowserPicker.objectGone),
             (true, errAEEventNotPermitted, BrowserPicker.unreadable),
             (true, 0, BrowserPicker.unreadable),
         ] {
@@ -56,6 +56,98 @@ final class BrowserTests: XCTestCase {
         }
         XCTAssertEqual(BrowserPicker.missing.output["sent"] as? Bool, false)
         XCTAssertNil(Problem("receipt_error", "").output["sent"])
+    }
+
+    func testReceiptCanNavigateDuringPreflightButNeverChangeOriginOrTab() throws {
+        let pin = try XCTUnwrap(ChromeTab(process: .init(pid: 7, launch: 12), id: "42", address: page))
+        let next = "https://EXAMPLE.TEST:443/detail?team=b#result"
+        let follow = ChromeGuard.follow(pin)
+        try follow.check(id: "42", value: next)
+        for address in [
+            "https://elsewhere.test/", "https://example.test:8443/", "http://example.test/", "about:blank",
+        ] {
+            XCTAssertThrowsError(try follow.check(id: "42", value: address)) {
+                XCTAssertEqual($0 as? Problem, BrowserPicker.originChanged)
+            }
+        }
+        XCTAssertThrowsError(try follow.check(id: "43", value: page)) {
+            XCTAssertEqual($0 as? Problem, BrowserPicker.tabChanged)
+        }
+        for rule in [ChromeGuard.exact(.url(page)), .exact(.title("List")), .unchanged(page)] {
+            XCTAssertThrowsError(try rule.check(id: "42", value: next)) {
+                XCTAssertEqual($0 as? Problem, BrowserPicker.targetChanged)
+            }
+        }
+    }
+
+    func testOneFreshLookupIsSharedAndNeverHidesChangedTargets() throws {
+        let recovery = ChromeRecovery()
+        var attempts = 0
+        try recovery.read {
+            attempts += 1
+            if attempts == 1 { throw BrowserPicker.objectGone }
+        }
+        XCTAssertThrowsError(
+            try recovery.read {
+                attempts += 1
+                throw BrowserPicker.objectGone
+            }
+        ) { XCTAssertEqual($0 as? Problem, BrowserPicker.objectGone) }
+        XCTAssertEqual(attempts, 3)
+        for issue in [
+            BrowserPicker.windowChanged, BrowserPicker.tabChanged, BrowserPicker.originChanged,
+            BrowserPicker.targetChanged, BrowserPicker.selectionFailed, BrowserPicker.readTimeout,
+        ] {
+            var calls = 0
+            XCTAssertThrowsError(
+                try ChromeRecovery().read {
+                    calls += 1
+                    throw issue
+                }
+            ) { XCTAssertEqual($0 as? Problem, issue) }
+            XCTAssertEqual(calls, 1)
+            XCTAssertEqual(issue.output["sent"] as? Bool, false)
+        }
+    }
+
+    func testLastCheckAfterMissingObjectOnlyCommitsOnceOnConfirmedIdentity() throws {
+        for failure in [
+            nil, BrowserPicker.tabChanged, BrowserPicker.windowChanged, BrowserPicker.objectGone,
+            BrowserPicker.originChanged, BrowserPicker.targetChanged,
+        ] {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let fake = Fake()
+            let recovery = ChromeRecovery()
+            let runner = Runner(ledger: try Ledger(root: dir), source: fake, desktop: fake)
+            var composing = false
+            var attempts = 0
+            var selections = 0
+            fake.beforeCommit = { composing = true }
+            fake.selectBrowser = { _ in
+                selections += 1
+                return BrowserSelection(outcome: .tab, app: nil) {
+                    guard composing else { return true }
+                    return try recovery.read {
+                        attempts += 1
+                        if attempts == 1 { throw BrowserPicker.objectGone }
+                        if let failure { throw failure }
+                        return true
+                    }
+                }
+            }
+            let request = try Request(["task": "Read heading", "browser_url": page, "wait_seconds": 0])
+            if let failure {
+                XCTAssertThrowsError(try runner.run(request)) { XCTAssertEqual($0 as? Problem, failure) }
+                XCTAssertEqual(failure.output["sent"] as? Bool, false)
+            } else {
+                _ = try runner.run(request)
+            }
+            XCTAssertEqual(attempts, 2)
+            XCTAssertEqual(selections, 1)
+            XCTAssertEqual(fake.count, failure == nil ? 1 : 0)
+            XCTAssertEqual(runner.ledger.tickets.count, fake.count)
+        }
     }
 
     func testChromeTimeoutAtFinalCheckNeverSubmitsOrCreatesReceipt() throws {

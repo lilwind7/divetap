@@ -93,9 +93,19 @@ enum BrowserFixture {
                 } catch let error as Problem where error == BrowserPicker.expired {}
             }
             for path in ["/detail", "/target"] {
-                try hideTab()
+                // The page navigates *after* selection, while a draft would
+                // normally be prepared. Follow the receipt, not a stale URL.
+                let pending = try BrowserPicker.select(follow, in: app)
+                let strict = try select(.url(base + (path == "/detail" ? "/target" : "/detail")))
                 let signal = try Data(contentsOf: URL(string: base + "/advance")!)
                 try require(String(decoding: signal, as: UTF8.self) == path, "page_not_ready")
+                try require(until(2) { current() == base + path }, "navigation_not_visible")
+                try pending.confirm()
+                do {
+                    try strict.confirm()
+                    throw Problem("strict_target_drift", "")
+                } catch let error as Problem where error == BrowserPicker.targetChanged {}
+                try hideTab()
                 let found = try BrowserPicker.select(follow, in: app)
                 try require(until(2) { current() == base + path }, "wrong_follow_up")
                 try require(found.outcome == .tab && found.valid(), "lost_tab")
@@ -126,10 +136,15 @@ enum BrowserFixture {
             let deliver = chrome.deliver
             var reads = 0
             var writes = 0
+            var loseObject = false
             chrome.deliver = { event in
                 if event.eventID == AEEventID(kAEGetData) {
                     reads += 1
                     if reads == 1 { throw NSError(domain: NSOSStatusErrorDomain, code: errAETimeout) }
+                    if loseObject {
+                        loseObject = false
+                        throw NSError(domain: NSOSStatusErrorDomain, code: errAENoSuchObject)
+                    }
                 } else {
                     writes += 1
                 }
@@ -145,12 +160,27 @@ enum BrowserFixture {
             try selected.confirm()
             try require(reads > 1 && writes <= 2 && selected.outcome == .tab, "read_recovery_failed")
             try require(current() == base + "/target", "wrong_background_tab")
+            let writesBefore = writes
+            loseObject = true
+            try selected.confirm()
+            try require(!loseObject && writes == writesBefore, "recovery_replayed_selection")
+            loseObject = true
+            do {
+                try selected.confirm()
+                throw Problem("unbounded_recovery", "")
+            } catch let error as Problem where error == BrowserPicker.objectGone {}
+            try require(writes == writesBefore, "extra_write")
             // A real tab switch must still veto the handoff after recovery.
+            _ = try select(.url(base + "/left"))
+            do {
+                try selected.confirm()
+                throw Problem("stale_tab_accepted", "")
+            } catch let error as Problem where error == BrowserPicker.tabChanged {}
             _ = try select(.url(base + "/right"))
             do {
                 try selected.confirm()
                 throw Problem("stale_selection_accepted", "")
-            } catch let error as Problem where error == BrowserPicker.changed {}
+            } catch let error as Problem where error == BrowserPicker.windowChanged {}
             _ = try select(address)
         }
         let reused = try select(.url(base + "/missing"), strict: false)

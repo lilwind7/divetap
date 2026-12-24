@@ -191,8 +191,14 @@ final class RunnerTests: XCTestCase {
         fake.mode = "absent"
         let id = try XCTUnwrap(try runner.run(Request(args))["id"] as? String)
         XCTAssertThrowsError(try runner.run(Request(["task": "Other task"])))
-        now += 15
+        now += 35
+        XCTAssertEqual(try runner.result(id: id, wait: 0)["status"] as? String, "pending")
+        XCTAssertThrowsError(try runner.run(Request(["task": "Other task"]))) {
+            XCTAssertEqual(($0 as? Problem)?.code, "in_flight")
+        }
+        now += 11
         XCTAssertEqual(try runner.result(id: id, wait: 0)["code"] as? String, "no_matching_record")
+        XCTAssertEqual(fake.count, 1)
     }
 
     func testVerificationIsIndependentAndSticky() throws {

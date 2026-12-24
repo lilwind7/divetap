@@ -23,6 +23,26 @@ enum BrowserPicker {
         "browser_changed",
         "The selected window, tab or page no longer matches. No Skydive task sent. Confirm the target before continuing."
     )
+    static let objectGone = Problem(
+        "browser_object_unavailable",
+        "Chrome lost a window or tab reference. No task sent. Confirm the original tab still exists."
+    )
+    static let windowChanged = Problem(
+        "browser_window_changed",
+        "The selected Chrome window is no longer the front usable window. No task sent. Confirm the original window."
+    )
+    static let tabChanged = Problem(
+        "browser_tab_changed",
+        "The active Chrome tab ID changed. No task sent. Confirm the intended tab, even if the URL looks the same."
+    )
+    static let originChanged = Problem(
+        "browser_origin_changed",
+        "The original tab no longer has the expected scheme, host and port. No task sent. Verify the destination."
+    )
+    static let targetChanged = Problem(
+        "browser_target_changed",
+        "The page no longer matches the requested address or title. No task sent. Confirm the current target."
+    )
     static let readTimeout = Problem(
         "browser_read_timeout",
         "Chrome did not answer a tab check after one local retry. No Skydive task sent. Keep the original target and let Chrome respond."

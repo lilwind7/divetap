@@ -16,10 +16,14 @@
 
 ## 找不到标签页时
 
-浏览器报错里的 `sent: false` 表示本次尚未派给 Skydive，无需查新回执。浏览器可能已经切换标签。Chrome 自动化读取超时时，DiveTap 在本次定位中最多重读一次，不会重复切页或派发任务。
+浏览器报错里的 `sent: false` 表示本次尚未派给 Skydive，无需查新回执。浏览器可能已经切换标签。DiveTap 会短暂等待 Chrome 切换完成。每次定位允许一次超时重读和一次对象失效后的重新查找，不会重复切页或派发任务。用回执跟随时，即使在发送前发生同源跳转也能继续。指定网址或标题时仍要求精确匹配。
 
 - `browser_read_timeout` 或 `browser_read_failed` 表示未读到可靠信息。先检查 Chrome 是否响应及自动化权限。
-- `browser_selection_failed` 表示无法确认选中了目标窗口或标签。`browser_changed` 表示复核时目标已不匹配。
+- `browser_selection_failed` 表示无法确认选中了目标窗口或标签。`browser_changed` 表示辅助功能无法复核选中的目标。
+- `browser_object_unavailable` 表示 Chrome 对象失效，重新查找后仍无法确认。
+- `browser_window_changed` 或 `browser_tab_changed` 表示目标窗口或活动标签不再匹配。相同网址的其他标签也会被拦截。
+- `browser_origin_changed` 表示原标签的协议、主机或端口不再匹配。
+- `browser_target_changed` 表示网址或标题已经不符合要求。
 - `browser_tab_not_found` 表示可访问的标签里没有精确匹配项。继续同一个流程时，优先用上次成功返回的 `browser_from`。要找另一个已打开的页面，请核对它当前的网址或标题。仅知道入口地址时，不能假设页面已经打开。
 
 ## 安装后检查
@@ -44,7 +48,7 @@
 
 Codex 只交代当前步骤需要的信息。DiveTap 不读取整段对话，每步都要求 Skydive 根据当前请求和界面操作。切换目标时请说清楚，例如「现在查西区的 A-102 订单」。[多轮任务](usage.md#checking-a-follow-up)
 
-等待超时后，Skydive 可能还在操作。要中止，请点 Skydive 的停止按钮或在一秒内按两次 Esc。让 Codex 用原回执调用 `divetap_result` 查询进度，避免重复操作。
+派发后，DiveTap 为首条 Skydive 记录保留 45 秒等待期。等待超时后，Skydive 可能还在操作。要中止，请点 Skydive 的停止按钮或在一秒内按两次 Esc。让 Codex 用原回执调用 `divetap_result` 查询进度，避免重复操作。
 
 `reported` 表示收到了回复，`verified` 只表示指定的本地检查通过。代码、文件和测试结果仍需 Codex 核对。[结果说明](usage.md#reading-the-outcome)
 
