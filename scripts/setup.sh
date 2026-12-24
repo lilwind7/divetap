@@ -44,15 +44,22 @@ fi
 if occupied "$skill"; then
     [[ -d "$skill" && ! -L "$skill" && -f "$skill/.divetap-sha256" ]] ||
         fail "An unrelated skill exists at $skill. No changes made."
+    count=6
+    if occupied "$skill/.divetap-stdio-v1"; then
+        [[ -f "$skill/.divetap-stdio-v1" && ! -L "$skill/.divetap-stdio-v1" &&
+            "$(cat "$skill/.divetap-stdio-v1")" == "$(awk '$2=="scripts/divetap"{print $1}' "$skill/.divetap-sha256")" ]] ||
+            fail "The local update marker was modified. No changes made."
+        count=7
+    fi
     [[ -z "$(find "$skill" -type l -print -quit)" &&
-       "$(find "$skill" -mindepth 1 | wc -l | tr -d ' ')" == 6 &&
+       "$(find "$skill" -mindepth 1 | wc -l | tr -d ' ')" == "$count" &&
        "$(checksums "$skill")" == "$(cat "$skill/.divetap-sha256")" ]] ||
         fail "The installed skill has been modified. Preserve your edits before updating it."
 fi
 
 remove_owned() {
     # Only call on a validated installation or this invocation's staging directory.
-    rm -f "$1/SKILL.md" "$1/scripts/divetap" "$1/agents/openai.yaml" "$1/.divetap-sha256"
+    rm -f "$1/SKILL.md" "$1/scripts/divetap" "$1/agents/openai.yaml" "$1/.divetap-sha256" "$1/.divetap-stdio-v1"
     rmdir "$1/scripts" "$1/agents" "$1"
 }
 
@@ -84,6 +91,9 @@ install -m 600 skills/divetap/agents/openai.yaml "$stage/new/agents/openai.yaml"
 install -m 700 "$binary" "$stage/new/scripts/divetap"
 checksums "$stage/new" > "$stage/new/.divetap-sha256"
 "$stage/new/scripts/divetap" demo >/dev/null
+if [[ "${DIVETAP_SKIP_REFRESH:-0}" != 1 ]]; then
+    awk '$2=="scripts/divetap"{print $1}' "$stage/new/.divetap-sha256" > "$stage/new/.divetap-stdio-v1"
+fi
 if [[ -d "$skill" ]]; then mv "$skill" "$backup"; fi
 mv "$stage/new" "$skill"
 swapped=1
@@ -99,5 +109,5 @@ if [[ "${DIVETAP_SKIP_REFRESH:-0}" != 1 && -S "${CODEX_HOME:-$HOME/.codex}/app-s
         echo "DiveTap is installed. Existing clients may still use the previous version." >&2
     fi
 else
-    echo "New connections use this build. Run make reload to refresh a running local Codex server."
+    echo "New connections use this build. Independent connections older than 0.11.1 need a one-time reconnect."
 fi

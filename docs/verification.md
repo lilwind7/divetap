@@ -94,4 +94,4 @@ Adding `--live` sends **four real Skydive tasks** and exposes the desktop. Start
 
 ## Refreshing active clients
 
-Run `make refresh-check` with a Codex CLI that supports a local Unix app server. A temporary Codex home hosts two ephemeral threads and a synthetic MCP server. The test changes the tool schema and response while a call is outstanding, checks both original threads and confirms a repeat install skips the refresh. No model turn or Skydive task is submitted.
+Run `make refresh-check` with a Codex CLI that supports a local Unix app server. A temporary Codex home hosts two ephemeral threads and a synthetic MCP server. The test changes the tool schema and response while a call is outstanding, checks both original threads and confirms a repeat install skips the refresh. The second exercise compiles an alternate local build, changes the executable behind two independent stdio sessions, checks both versions, then switches back. It also checks an invalid marker and a batch of eight requests. No model turn or Skydive task is submitted.

@@ -19,7 +19,11 @@ setup install
 registered=$(codex mcp get divetap --json)
 [[ -x "$cli" && -f "$skill/SKILL.md" ]]
 "$cli" demo | grep -q '"desktop_used":false'
+[[ -f "$skill/.divetap-stdio-v1" ]]
+DIVETAP_SKIP_REFRESH=1 setup install
+[[ ! -e "$skill/.divetap-stdio-v1" ]]
 setup install
+[[ -f "$skill/.divetap-stdio-v1" ]]
 [[ "$(codex mcp get divetap --json)" == "$registered" ]]
 printf 'local edit\n' >> "$skill/SKILL.md"
 refuse setup install

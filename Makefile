@@ -18,8 +18,9 @@ install: build
 reload:
 	/usr/bin/python3 -I -B scripts/refresh_mcp.py
 
-refresh-check:
+refresh-check: build
 	python3 -B scripts/check_refresh.py
+	python3 -B scripts/check_stdio_update.py
 
 uninstall:
 	bash scripts/setup.sh uninstall

@@ -244,7 +244,7 @@ final class MCPServer {
             initialized = true
             return reply([
                 "protocolVersion": Self.versions.contains(offered) ? offered : Self.versions[0],
-                "capabilities": ["tools": ["listChanged": false]],
+                "capabilities": ["tools": ["listChanged": true]],
                 "serverInfo": ["name": "divetap", "version": version],
             ])
         }
@@ -286,9 +286,15 @@ final class MCPServer {
         }
     }
 
-    func serve() {
+    func serve(resuming: Bool = false) {
         let input = Inbox()
-        DispatchQueue.global(qos: .userInitiated).async { input.read() }
+        let update = InstalledUpdate()
+        if resuming {
+            initialized = true
+            let changed: Object = ["jsonrpc": "2.0", "method": "notifications/tools/list_changed"]
+            FileHandle.standardOutput.write(Data((encode(changed) + "\n").utf8))
+        }
+        DispatchQueue.global(qos: .userInitiated).async { input.read(update: update) }
         func poll() -> Bool {
             guard pending?.poll(cancelled: { input.closed }) == true else {
                 pending = nil
@@ -302,7 +308,7 @@ final class MCPServer {
                 if let answer, !input.cancelled(frame) {
                     FileHandle.standardOutput.write(Data((encode(answer) + "\n").utf8))
                 }
-                input.finish()
+                input.finish(canUpdate: initialized && pending == nil)
             }
         }
     }
