@@ -120,9 +120,38 @@ enum BrowserFixture {
         try require(!first.valid() && second.valid(), "stale_tab_not_detected")
         _ = try select(.url(base + "/right"), ax: true)
         let automation = ChromeTabs(app) != nil
-        if automation {
-            _ = try select(address)
+        if var chrome = ChromeTabs(app) {
+            // Exercise the same natural-language visit as a first handoff.
+            // Only the first read times out. The rest goes to the disposable PID.
+            let deliver = chrome.deliver
+            var reads = 0
+            var writes = 0
+            chrome.deliver = { event in
+                if event.eventID == AEEventID(kAEGetData) {
+                    reads += 1
+                    if reads == 1 { throw NSError(domain: NSOSStatusErrorDomain, code: errAETimeout) }
+                } else {
+                    writes += 1
+                }
+                return try deliver(event)
+            }
+            let request = try Request([
+                "task": "Open \(base)/target in Chrome.", "mode": "act", "focus_app": BrowserIntent.chrome,
+            ])
+            guard let visit = request.browser, !visit.required, visit.target == address else {
+                throw Problem("invalid_visit", "")
+            }
+            let selected = try chrome.select(visit)
+            try selected.confirm()
+            try require(reads > 1 && writes <= 2 && selected.outcome == .tab, "read_recovery_failed")
             try require(current() == base + "/target", "wrong_background_tab")
+            // A real tab switch must still veto the handoff after recovery.
+            _ = try select(.url(base + "/right"))
+            do {
+                try selected.confirm()
+                throw Problem("stale_selection_accepted", "")
+            } catch let error as Problem where error == BrowserPicker.changed {}
+            _ = try select(address)
         }
         let reused = try select(.url(base + "/missing"), strict: false)
         try require(reused.outcome == .window, "wrong_fallback")

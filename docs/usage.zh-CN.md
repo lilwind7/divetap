@@ -14,6 +14,14 @@
 - **Codex 负责改代码。** 每次桌面任务完成后，DiveTap 默认切回原来的 Codex 窗口，你能继续看 Codex 定位和修复问题。
 - **复测时沿用原标签页。** 有相应自动化权限时，即使页面在同一来源下跳转，Codex 也可以凭上一步的回执找到原标签页。[标签复用条件](usage.md#reusing-browser-tabs)
 
+## 找不到标签页时
+
+浏览器报错里的 `sent: false` 表示本次尚未派给 Skydive，无需查新回执。浏览器可能已经切换标签。Chrome 自动化读取超时时，DiveTap 在本次定位中最多重读一次，不会重复切页或派发任务。
+
+- `browser_read_timeout` 或 `browser_read_failed` 表示未读到可靠信息。先检查 Chrome 是否响应及自动化权限。
+- `browser_selection_failed` 表示无法确认选中了目标窗口或标签。`browser_changed` 表示复核时目标已不匹配。
+- `browser_tab_not_found` 表示可访问的标签里没有精确匹配项。继续同一个流程时，优先用上次成功返回的 `browser_from`。要找另一个已打开的页面，请核对它当前的网址或标题。仅知道入口地址时，不能假设页面已经打开。
+
 ## 安装后检查
 
 安装器会注册本地 MCP 服务，安装 [Codex 技能](../skills/divetap/SKILL.md)，并在 `~/.local/bin` 创建 Swift 命令行工具的链接。无需另配 API 密钥。新开一个 Codex 会话，先试这句，不消耗 Skydive 额度。

@@ -1,10 +1,90 @@
-import Foundation
+import AppKit
 import XCTest
 
 @testable import DiveTap
 
 final class BrowserTests: XCTestCase {
     private let page = "https://example.test/build/4?team=a#preview"
+
+    private func reply(error: Int32 = 0, value: String? = nil) -> NSAppleEventDescriptor {
+        let event = NSAppleEventDescriptor(
+            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(kAEGetData),
+            targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
+            transactionID: AETransactionID(kAnyTransactionID))
+        event.setParam(NSAppleEventDescriptor(int32: error), forKeyword: AEKeyword(keyErrorNumber))
+        if let value {
+            event.setParam(NSAppleEventDescriptor(string: value), forKeyword: AEKeyword(keyDirectObject))
+        }
+        return event
+    }
+
+    func testChromeTimeoutRetriesOneReadForTheWholeSelection() throws {
+        let events = ChromeEvents()
+        var attempts = 0
+        let result = try events.perform(read: true) {
+            attempts += 1
+            if attempts == 1 { throw NSError(domain: NSOSStatusErrorDomain, code: errAETimeout) }
+            return reply(value: "original-tab")
+        }
+        XCTAssertEqual(result?.stringValue, "original-tab")
+        XCTAssertEqual(attempts, 2)
+        XCTAssertThrowsError(
+            try events.perform(read: true) {
+                attempts += 1
+                return reply(error: Int32(errAETimeout))
+            }
+        ) { XCTAssertEqual($0 as? Problem, BrowserPicker.readTimeout) }
+        XCTAssertEqual(attempts, 3)
+    }
+
+    func testChromeNeverRepeatsWritesOrRetriesAnInvalidTarget() {
+        for (read, code, expected) in [
+            (false, errAETimeout, BrowserPicker.selectionFailed),
+            (true, errAENoSuchObject, BrowserPicker.changed),
+            (true, errAEEventNotPermitted, BrowserPicker.unreadable),
+            (true, 0, BrowserPicker.unreadable),
+        ] {
+            var attempts = 0
+            XCTAssertThrowsError(
+                try ChromeEvents().perform(read: read) {
+                    attempts += 1
+                    return reply(error: Int32(code))
+                }
+            ) { XCTAssertEqual($0 as? Problem, expected) }
+            XCTAssertEqual(attempts, 1)
+            XCTAssertEqual(expected.output["sent"] as? Bool, false)
+        }
+        XCTAssertEqual(BrowserPicker.missing.output["sent"] as? Bool, false)
+        XCTAssertNil(Problem("receipt_error", "").output["sent"])
+    }
+
+    func testChromeTimeoutAtFinalCheckNeverSubmitsOrCreatesReceipt() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let fake = Fake()
+        let runner = Runner(ledger: try Ledger(root: dir), source: fake, desktop: fake)
+        let events = ChromeEvents()
+        var composing = false
+        var attempts = 0
+        fake.beforeCommit = { composing = true }
+        fake.selectBrowser = { _ in
+            BrowserSelection(outcome: .tab, app: nil) {
+                if !composing { return true }
+                _ = try events.perform(read: true) {
+                    attempts += 1
+                    return self.reply(error: Int32(errAETimeout))
+                }
+                return true
+            }
+        }
+        let request = try Request(["task": "Read heading", "browser_url": page, "wait_seconds": 0])
+        XCTAssertThrowsError(try runner.run(request)) {
+            XCTAssertEqual($0 as? Problem, BrowserPicker.readTimeout)
+        }
+        XCTAssertEqual(attempts, 2)
+        XCTAssertEqual(fake.count, 0)
+        XCTAssertTrue(runner.ledger.tickets.isEmpty)
+    }
 
     func testChromeIdentitySurvivesOnlySameOriginNavigationInOneProcessAndTab() throws {
         func anchor(_ url: String, id: String = "9", launch: UInt64 = 42) -> ChromeTab? {

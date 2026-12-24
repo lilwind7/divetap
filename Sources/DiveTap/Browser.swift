@@ -7,10 +7,10 @@ struct BrowserSelection {
     let outcome: BrowserOutcome
     let app: NSRunningApplication?
     var chrome: ChromeStart?
-    let valid: () -> Bool
+    let valid: () throws -> Bool
 
     func confirm() throws {
-        guard valid() else { throw BrowserPicker.changed }
+        guard try valid() else { throw BrowserPicker.changed }
     }
 }
 
@@ -20,11 +20,27 @@ enum BrowserPicker {
         "Cannot confirm the original Chrome tab in this client. No task sent. Resolve the current page with an exact selector. Do not open a replacement."
     )
     static let changed = Problem(
-        "browser_changed", "The selected browser window or tab changed. Check it before continuing.")
+        "browser_changed",
+        "The selected window, tab or page no longer matches. No Skydive task sent. Confirm the target before continuing."
+    )
+    static let readTimeout = Problem(
+        "browser_read_timeout",
+        "Chrome did not answer a tab check after one local retry. No Skydive task sent. Keep the original target and let Chrome respond."
+    )
+    static let unreadable = Problem(
+        "browser_read_failed",
+        "Could not read Chrome's window or tab state. No Skydive task sent. Check Chrome and its Automation access."
+    )
+    static let selectionFailed = Problem(
+        "browser_selection_failed",
+        "Could not confirm Chrome selected the requested window or tab. No Skydive task sent. Check the selection without opening another page."
+    )
     static let unavailable = Problem(
         "browser_unavailable", "Show one running browser instance with a usable window. No task was sent.")
     static let missing = Problem(
-        "browser_tab_not_found", "No accessible tab matched exactly. Show the intended page or check the selector.")
+        "browser_tab_not_found",
+        "No accessible tab matched exactly. No Skydive task sent. Use the last browser_from for this workflow or confirm the current URL or title. Do not open a replacement."
+    )
     static let ambiguous = Problem(
         "browser_tab_ambiguous", "Several tabs match. Select the intended tab or use a more specific address.")
 
@@ -124,7 +140,7 @@ enum BrowserPicker {
             if let tab = hit.tab { return tab.flag("Selected") && target.matches(tab.string("Title")) }
             return target.matches(window.string("Document"))
         }
-        guard until(0.4, condition: choice.valid) else { throw changed }
+        guard try until(0.4, condition: choice.valid) else { throw changed }
         return choice
     }
 

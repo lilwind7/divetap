@@ -44,6 +44,38 @@ enum ChromeStart: Codable {
     }
 }
 
+/// One retry budget shared by lookup and the pre-Return checks of this selection.
+/// Rebuild the read event for a fresh reply ID. Never replay a selection write.
+final class ChromeEvents {
+    typealias Descriptor = NSAppleEventDescriptor
+    private(set) var retried = false
+
+    func perform(read: Bool, _ attempt: () throws -> Descriptor) throws -> Descriptor? {
+        while true {
+            let status: Int
+            do {
+                let reply = try attempt()
+                let code = reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber))?.int32Value ?? 0
+                if code == 0 {
+                    let result = reply.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))
+                    guard !read || result != nil else { throw BrowserPicker.unreadable }
+                    return result
+                }
+                status = Int(code)
+            } catch let problem as Problem {
+                throw problem
+            } catch {
+                status = (error as NSError).code
+            }
+            guard read else { throw BrowserPicker.selectionFailed }
+            if status == errAENoSuchObject { throw BrowserPicker.changed }
+            guard status == errAETimeout else { throw BrowserPicker.unreadable }
+            guard !retried else { throw BrowserPicker.readTimeout }
+            retried = true
+        }
+    }
+}
+
 /// Chrome does not publish background tab URLs through Accessibility.
 /// Use its scripting dictionary only when Automation is already authorized.
 /// Send descriptors to this running PID, never a script or an "open" event.
@@ -51,6 +83,10 @@ struct ChromeTabs {
     private typealias Descriptor = NSAppleEventDescriptor
     private let app: NSRunningApplication
     private let destination: Descriptor
+    private let events = ChromeEvents()
+    var deliver: (NSAppleEventDescriptor) throws -> NSAppleEventDescriptor = {
+        try $0.sendEvent(options: [.waitForReply, .neverInteract], timeout: 0.35)
+    }
 
     init?(_ app: NSRunningApplication) {
         guard app.bundleIdentifier == BrowserIntent.chrome else { return nil }
@@ -87,6 +123,7 @@ struct ChromeTabs {
         let pin = intent.pinned
         if let pin, pin.process != process { throw BrowserPicker.expired }
         let windows = try get("ID  ", of: all("cwin"))
+        guard windows.descriptorType == typeAEList else { throw BrowserPicker.unreadable }
         guard windows.numberOfItems > 0 else { throw BrowserPicker.unavailable }
         var first: Descriptor?
         var matches = [Hit]()
@@ -105,7 +142,7 @@ struct ChromeTabs {
             return intent.target?.matches(value) == true
         }
         for position in 1...windows.numberOfItems {
-            guard clockNow() < deadline, let id = windows.atIndex(position) else { throw BrowserPicker.unavailable }
+            guard clockNow() < deadline, let id = windows.atIndex(position) else { throw BrowserPicker.unreadable }
             let window = try specifier("cwin", by: "ID  ", value: id)
             // Check mode before ever asking for tab metadata. Bind subsequent
             // requests by window ID so a reorder cannot change their scope.
@@ -113,7 +150,10 @@ struct ChromeTabs {
             if first == nil { first = window }
             guard intent.target != nil || pin != nil else { break }
             let values = try get(field, of: all("CrTb", in: window))
-            guard values.numberOfItems > 0 else { continue }
+            // An incomplete inventory cannot establish that a tab is absent.
+            guard values.descriptorType == typeAEList, values.numberOfItems > 0 else {
+                throw BrowserPicker.unreadable
+            }
             for index in 1...values.numberOfItems where matchesTarget(values.atIndex(index)?.stringValue) {
                 let hit = Hit(window: window, tab: index)
                 if position == 1, try get("acTI", of: window).int32Value == index { selected = hit }
@@ -130,10 +170,11 @@ struct ChromeTabs {
         if let hit {
             let tab = try specifier("CrTb", by: "indx", value: Descriptor(int32: Int32(hit.tab)), in: window)
             guard let tabID = try get("ID  ", of: tab).stringValue, !tabID.isEmpty,
-                matchesTarget(try get(field, of: tab).stringValue)
-            else { throw BrowserPicker.changed }
+                let current = try get(field, of: tab).stringValue
+            else { throw BrowserPicker.unreadable }
+            guard matchesTarget(current) else { throw BrowserPicker.changed }
             if let process {
-                let url = try? get("URL ", of: tab).stringValue
+                let url = try field == "URL " ? current : get("URL ", of: tab).stringValue
                 let anchor = ChromeTab(process: process, id: tabID, address: url)
                 if let pin {
                     guard anchor == pin else { throw BrowserPicker.expired }
@@ -148,14 +189,16 @@ struct ChromeTabs {
         } else if let process {
             if case .url(let url) = intent.target {
                 start = .visit(process, addressHash: digest(url))
-            } else if let active = try? property("acTa", of: window),
-                let id = try? get("ID  ", of: active).stringValue,
-                let url = try? get("URL ", of: active).stringValue,
-                let anchor = ChromeTab(process: process, id: id, address: url)
-            {
+            } else {
+                let active = try property("acTa", of: window)
+                guard let id = try get("ID  ", of: active).stringValue, !id.isEmpty,
+                    let url = try get("URL ", of: active).stringValue
+                else { throw BrowserPicker.unreadable }
                 expectedTab = id
                 expectedURL = url
-                start = .window(anchor)
+                if let anchor = ChromeTab(process: process, id: id, address: url) {
+                    start = .window(anchor)
+                }
             }
         }
         if try get("pidx", of: window).int32Value != 1 { try setIndex(.window, 1, of: window) }
@@ -163,18 +206,26 @@ struct ChromeTabs {
         AXUIElementSetMessagingTimeout(root, 0.2)
         if !root.flag("Frontmost") { _ = app.activate(options: []) }
         let choice = BrowserSelection(outcome: hit == nil ? .window : .tab, app: app, chrome: start) {
-            guard !app.isTerminated, !app.isHidden, (try? usable(window)) == true,
-                (try? get("pidx", of: window).int32Value) == 1
+            guard !app.isTerminated, !app.isHidden, try usable(window),
+                try get("pidx", of: window).int32Value == 1
             else { return false }
             guard let expectedTab else { return true }
-            guard let active = try? property("acTa", of: window),
-                (try? get("ID  ", of: active).stringValue) == expectedTab
-            else { return false }
-            if let expectedURL { return (try? get("URL ", of: active).stringValue) == expectedURL }
-            return matchesTarget(try? get(field, of: active).stringValue)
+            let active = try property("acTa", of: window)
+            guard let id = try get("ID  ", of: active).stringValue else { throw BrowserPicker.unreadable }
+            guard id == expectedTab else { return false }
+            let value = try get(expectedURL == nil ? field : "URL ", of: active).stringValue
+            guard let value else { throw BrowserPicker.unreadable }
+            guard expectedURL.map({ $0 == value }) ?? matchesTarget(value) else { return false }
+            // A slow URL read may span a tab switch, even to an identical URL.
+            if events.retried {
+                guard try get("ID  ", of: active).stringValue == expectedTab,
+                    try get("pidx", of: window).int32Value == 1
+                else { return false }
+            }
+            return true
         }
-        guard until(0.5, condition: { root.flag("Frontmost") && choice.valid() }) else {
-            throw BrowserPicker.changed
+        guard try until(0.5, condition: { try root.flag("Frontmost") && choice.valid() }) else {
+            throw root.flag("Frontmost") ? BrowserPicker.changed : BrowserPicker.selectionFailed
         }
         return choice
     }
@@ -215,7 +266,7 @@ struct ChromeTabs {
     }
 
     private func get(_ name: String, of parent: Descriptor) throws -> Descriptor {
-        guard let value = try send(property(name, of: parent)) else { throw BrowserPicker.changed }
+        guard let value = try send(property(name, of: parent)) else { throw BrowserPicker.unreadable }
         return value
     }
 
@@ -229,16 +280,15 @@ struct ChromeTabs {
     }
 
     private func send(_ object: Descriptor, value: Descriptor? = nil) throws -> Descriptor? {
-        let event = Descriptor(
-            eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(value == nil ? kAEGetData : kAESetData),
-            targetDescriptor: destination, returnID: AEReturnID(kAutoGenerateReturnID),
-            transactionID: AETransactionID(kAnyTransactionID))
-        event.setParam(object, forKeyword: AEKeyword(keyDirectObject))
-        if let value { event.setParam(value, forKeyword: AEKeyword(keyAEData)) }
-        guard !app.isTerminated,
-            let reply = try? event.sendEvent(options: [.waitForReply, .neverInteract], timeout: 0.35),
-            (reply.paramDescriptor(forKeyword: AEKeyword(keyErrorNumber))?.int32Value ?? 0) == 0
-        else { throw BrowserPicker.changed }
-        return reply.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))
+        try events.perform(read: value == nil) {
+            guard !app.isTerminated else { throw BrowserPicker.unavailable }
+            let event = Descriptor(
+                eventClass: AEEventClass(kAECoreSuite), eventID: AEEventID(value == nil ? kAEGetData : kAESetData),
+                targetDescriptor: destination, returnID: AEReturnID(kAutoGenerateReturnID),
+                transactionID: AETransactionID(kAnyTransactionID))
+            event.setParam(object, forKeyword: AEKeyword(keyDirectObject))
+            if let value { event.setParam(value, forKeyword: AEKeyword(keyAEData)) }
+            return try deliver(event)
+        }
     }
 }

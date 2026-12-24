@@ -61,6 +61,15 @@ Ask for the page you want, for example “Check the build status in the Chrome t
 
 Chrome can match background tab URLs in normal, non-minimized windows when macOS already allows Automation. Otherwise DiveTap uses Accessibility to check the selected page in each eligible window and native tab titles when exposed. Other recognized browsers use this fallback. If an inactive tab cannot be matched, select it manually or try its exact title. Do not put secrets in selectors. A preview prints the planned instructions without inspecting your browser.
 
+Browser errors with `sent: false` occur before dispatch. There is no new Skydive receipt to poll. The browser may already have switched tabs. Chrome Automation retries one timed-out read per selection, including the final check. It never retries a write or a Skydive task.
+
+| Code | What to check |
+| --- | --- |
+| `browser_read_timeout` or `browser_read_failed` | Chrome did not answer reliably. Check responsiveness and Automation access. |
+| `browser_selection_failed` | Check which window or tab is selected. |
+| `browser_changed` | Confirm the target again. The selection no longer matches. |
+| `browser_tab_not_found` | Check the current address or title. A destination URL alone does not establish that the page is open. |
+
 ### Opening a stopped Skydive
 
 For an authorized desktop step, set `"launch": true` on `divetap_run`, or add `--launch` to `divetap run`. Leave ChatGPT running with the sidebar visible. DiveTap looks for the signed host's **Open Skydive** or **打开 Skydive** control. It can bring ChatGPT forward and briefly start voice. Skydive's own Session menu must be in English. Complete account setup manually first.

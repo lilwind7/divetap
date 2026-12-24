@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 
 typealias Object = [String: Any]
-let version = "0.6.0"  // Keep in sync with tagged builds.
+let version = "0.6.1"  // Keep in sync with tagged builds.
 
 func digest(_ string: String) -> String {
     SHA256.hash(data: Data(string.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -29,7 +29,10 @@ struct Problem: Error, Equatable {
     static func invalid(_ message: String) -> Self { Problem("invalid_arguments", message) }
 
     var output: Object {
-        ["status": "error", "code": code, "message": message, "verified": false]
+        var data: Object = ["status": "error", "code": code, "message": message, "verified": false]
+        // Picker errors escape Runner only before the handoff is committed.
+        if code.hasPrefix("browser_") { data["sent"] = false }
+        return data
     }
 }
 
