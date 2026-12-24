@@ -1,0 +1,35 @@
+Sources/DiveTap/Browser.swift
+  s_d1e844fb336ba6::t_f86fd8d22a7b0b 34-36
+Sources/DiveTap/CodexWindow.swift
+  s_d1e844fb336ba6::t_19fede945212b8 56,65
+docs/usage.md
+  s_d1e844fb336ba6::t_8c9df4865a79c6 72-73
+Tests/DiveTapTests/BrowserTests.swift
+  s_d1e844fb336ba6::t_a36794cf3e4eb5 9-70,74-81
+Sources/DiveTap/Accessibility.swift
+  s_d1e844fb336ba6::t_eeb111b95738cb 23-32
+Sources/DiveTap/Support.swift
+  s_d1e844fb336ba6::t_529cd017f7e411 6
+docs/design.md
+  s_d1e844fb336ba6::t_d3b44ed0cc22d1 36-37
+Sources/DiveTap/ChromeTabs.swift
+  s_d1e844fb336ba6::t_9098a7c70de309 11-36,189,191-214,216,221-222,268-269,275,277,378,380,390
+docs/usage.zh-CN.md
+  s_d1e844fb336ba6::t_d408acca585810 27-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "a02441089ffa3ac660152bd4e81a1e74b42867a1",
+  "prompts": {},
+  "sessions": {
+    "s_d1e844fb336ba6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28808-c0eb-71a1-b352-0e456f7dc1f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "congjun <congjun@didiglobal.com>"
+    }
+  }
+}
