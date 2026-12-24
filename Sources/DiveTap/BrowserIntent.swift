@@ -57,8 +57,41 @@ struct BrowserIntent {
     var from: String?
     // Resolved by Runner against this client's completed receipts only.
     var pinned: ChromeTab?
+    var destination: String?
+    var confirmation: String?
+    var landingAddress: String?
 
     static func parse(
+        _ args: Object, task: String, focusApp: String?, reuse: Bool?
+    ) throws -> BrowserIntent? {
+        var intent = try parseSelector(args, task: task, focusApp: focusApp, reuse: reuse)
+        if args["browser_confirm_url"] != nil {
+            guard intent?.from != nil, let url = BrowserTarget.address(try args.string("browser_confirm_url"))
+            else {
+                throw Problem.invalid("Use browser_confirm_url with a candidate receipt and an exact HTTP(S) URL.")
+            }
+            intent?.confirmation = digest(url)
+        }
+        if args["browser_destination_origin"] != nil {
+            let raw = try args.string("browser_destination_origin")
+            guard args["mode"] as? String == "act", intent?.required == true,
+                focusApp == nil || focusApp == chrome, let url = BrowserTarget.address(raw),
+                let parts = URLComponents(string: url), parts.path == "/", parts.query == nil,
+                parts.fragment == nil,
+                let origin = ChromeTab.origin(url)
+            else {
+                throw Problem.invalid(
+                    "Use browser_destination_origin with act, an explicit Chrome selector and an HTTP(S) origin without path, query or fragment."
+                )
+            }
+            intent = BrowserIntent(
+                bundle: chrome, target: intent?.target, required: true,
+                from: intent?.from, destination: origin, confirmation: intent?.confirmation)
+        }
+        return intent
+    }
+
+    private static func parseSelector(
         _ args: Object, task: String, focusApp: String?, reuse: Bool?
     ) throws -> BrowserIntent? {
         let selectors = ["browser_url", "browser_title", "browser_from"].filter { args[$0] != nil }
@@ -112,6 +145,10 @@ struct BrowserIntent {
     }
 
     func instruction(_ outcome: BrowserOutcome?, observe: Bool) -> String {
+        if !observe && (outcome == .tab || required) {
+            return
+                " Start on the selected tab. Do not open another tab yourself. If the requested action redirects or opens a tab or window, stop there. Only report the visible result. Never interact with the destination."
+        }
         if from != nil {
             return
                 " The original Chrome tab is selected. Its URL or title may have changed. Stay in this tab. Never open another tab or window. If the page is unexpected, stop and ask."

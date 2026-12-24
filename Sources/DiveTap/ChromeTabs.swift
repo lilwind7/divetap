@@ -42,12 +42,17 @@ struct ChromeTab: Codable, Equatable {
     let originHash: String
 
     init?(process: CodexWindow.WorkProcess, id: String, address: String?) {
-        guard !id.isEmpty, let address, let url = BrowserTarget.address(address),
-            let parts = URLComponents(string: url), let scheme = parts.scheme, let host = parts.host
-        else { return nil }
+        guard !id.isEmpty, let address, let origin = Self.origin(address) else { return nil }
         self.process = process
         idHash = digest(id)
-        originHash = digest("\(scheme)\n\(host)\n\(parts.port ?? 0)")
+        originHash = origin
+    }
+
+    static func origin(_ address: String) -> String? {
+        guard let url = BrowserTarget.address(address),
+            let parts = URLComponents(string: url), let scheme = parts.scheme, let host = parts.host
+        else { return nil }
+        return digest("\(scheme)\n\(host)\n\(parts.port ?? 0)")
     }
 }
 
@@ -58,23 +63,6 @@ enum ChromeStart: Codable {
     // initially in front. Only accept the requested address after completion.
     case visit(CodexWindow.WorkProcess, addressHash: String)
 
-    func completed() -> ChromeTab? {
-        let process: CodexWindow.WorkProcess
-        switch self {
-        case .selected(let tab): return tab
-        case .window(let tab): process = tab.process
-        case .visit(let browser, _): process = browser
-        }
-        guard let app = NSRunningApplication(processIdentifier: process.pid),
-            app.bundleIdentifier == BrowserIntent.chrome, !app.isTerminated, !app.isHidden,
-            (try? MacDesktop().startTime(process.pid)) == process.launch, let chrome = ChromeTabs(app),
-            let (tab, hash) = try? chrome.activeTab(process)
-        else { return nil }
-        switch self {
-        case .visit(_, let expected): return hash == expected ? tab : nil
-        case .window(let original), .selected(let original): return original == tab ? tab : nil
-        }
-    }
 }
 
 /// One retry budget shared by lookup and the pre-Return checks of this selection.
@@ -112,16 +100,19 @@ final class ChromeEvents {
 /// Receipt continuations bind to an origin. An explicit selector remains exact,
 /// even if the browser happens to reuse the same tab ID.
 enum ChromeGuard {
-    case follow(ChromeTab)
+    case follow(ChromeTab, address: String? = nil)
     case exact(BrowserTarget)
     case unchanged(String)
 
     func check(id: String, value: String) throws {
         switch self {
-        case .follow(let pin):
+        case .follow(let pin, let address):
             guard digest(id) == pin.idHash else { throw BrowserPicker.tabChanged }
             guard ChromeTab(process: pin.process, id: id, address: value) == pin else {
                 throw BrowserPicker.originChanged
+            }
+            if let address, BrowserTarget.address(value).map(digest) != address {
+                throw BrowserPicker.targetChanged
             }
         case .exact(let target):
             guard target.matches(value) else { throw BrowserPicker.targetChanged }
@@ -264,12 +255,44 @@ struct ChromeTabs {
         throw BrowserPicker.windowChanged
     }
 
-    fileprivate func activeTab(_ process: CodexWindow.WorkProcess) throws -> (ChromeTab, String)? {
+    // Only native IDs, including minimized normal windows, so making an
+    // existing tab visible cannot turn it into a newly opened tab.
+    func inventory() throws -> Set<String> {
+        try tabLayout().ids
+    }
+
+    func tabLayout() throws -> (ids: Set<String>, counts: [Int]) {
+        var counts = [Int]()
+        let deadline = clockNow() + 0.6
+        let windows = try get("ID  ", of: all("cwin"))
+        guard windows.descriptorType == typeAEList, windows.numberOfItems > 0 else {
+            throw BrowserPicker.unreadable
+        }
+        var ids = Set<String>()
+        for i in 1...windows.numberOfItems {
+            guard clockNow() < deadline, let id = windows.atIndex(i) else { throw BrowserPicker.unreadable }
+            let window = try specifier("cwin", by: "ID  ", value: id)
+            guard let mode = try get("mode", of: window).stringValue else { throw BrowserPicker.unreadable }
+            if mode == "incognito" { continue }
+            guard mode == "normal" else { throw BrowserPicker.unreadable }
+            let tabs = try get("ID  ", of: all("CrTb", in: window))
+            guard tabs.descriptorType == typeAEList, tabs.numberOfItems > 0 else { throw BrowserPicker.unreadable }
+            counts.append(tabs.numberOfItems)
+            for j in 1...tabs.numberOfItems {
+                guard let raw = tabs.atIndex(j)?.stringValue, !raw.isEmpty, ids.insert(digest(raw)).inserted
+                else { throw BrowserPicker.unreadable }
+            }
+        }
+        return (ids, counts.sorted())
+    }
+
+    func activeTab(_ process: CodexWindow.WorkProcess) throws -> (ChromeTab, String)? {
         let windowID = try firstWindowID()
         let window = try specifier("cwin", by: "ID  ", value: windowID)
         guard try usable(window) else { return nil }
         let tab = try property("acTa", of: window)
         guard let id = try get("ID  ", of: tab).stringValue,
+            try !get("ldng", of: tab).booleanValue,
             let raw = try get("URL ", of: tab).stringValue, let url = BrowserTarget.address(raw),
             let anchor = ChromeTab(process: process, id: id, address: url),
             try get("ID  ", of: tab).stringValue == id
@@ -341,7 +364,7 @@ struct ChromeTabs {
             let rule: ChromeGuard
             if let pin {
                 guard let url else { throw BrowserPicker.unreadable }
-                rule = .follow(pin)
+                rule = .follow(pin, address: intent.landingAddress)
                 try rule.check(id: id, value: url)
             } else if let target = intent.target {
                 rule = .exact(target)

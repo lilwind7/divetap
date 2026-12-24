@@ -15,15 +15,37 @@ enum BrowserFixture {
 
     private static func run() throws {
         let args = CommandLine.arguments
-        guard args.count == 4, let pid = pid_t(args[2]),
+        guard [4, 6].contains(args.count), let pid = pid_t(args[2]),
             let app = NSRunningApplication(processIdentifier: pid),
             app.bundleIdentifier == BrowserIntent.chrome,
             args[3].matches(#"\Ahttp://127\.0\.0\.1:[0-9]+/[0-9a-f]+\z"#)
         else { throw BrowserPicker.unavailable }
         let base = args[3]
+        let landing = args.count == 6 ? args[4] : nil
+        let flow = args.count == 6 ? args[5] : ""
+        if let landing {
+            guard landing.matches(#"\Ahttp://(?:127\.0\.0\.1|localhost):[0-9]+/[0-9a-f]+/target\z"#),
+                ["redirect", "new", "popup", "double", "wrong", "unknown"].contains(flow)
+            else { throw BrowserPicker.unavailable }
+        }
         let root = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(root, 0.3)
-        func layout() throws {
+        func layout(arrived: Bool = false) throws {
+            if arrived {
+                // After a focus return AX can still list auxiliary windows.
+                // Check Chrome's actual tabs and exact loopback URL instead.
+                guard let landing, let chrome = ChromeTabs(app) else { throw BrowserPicker.unavailable }
+                let generation = CodexWindow.WorkProcess(pid: pid, launch: try MacDesktop().startTime(pid))
+                let counts = flow == "popup" ? [1, 2, 2] : flow == "redirect" ? [2, 2] : [2, 3]
+                let ready = until(1.5) {
+                    guard let layout = try? chrome.tabLayout(), layout.counts == counts,
+                        let active = try? chrome.activeTab(generation)
+                    else { return false }
+                    return active.1 == digest(landing) && layout.ids.contains(active.0.idHash)
+                }
+                try require(ready, "landing_layout")
+                return
+            }
             guard !app.isTerminated, let windows = root.read("Windows") as? [AX], windows.count == 2
             else { throw Problem("unexpected_windows", "") }
             for window in windows {
@@ -40,10 +62,11 @@ enum BrowserFixture {
         }
         let address = BrowserTarget.url(base + "/target")
         let label = BrowserTarget.title("DiveTap Review")
-        try layout()
+        try layout(arrived: args[1] == "arrived")
+        if args[1] == "arrived" { return }
         if args[1] == "mcp" {
             let desktop = MacDesktop(browserResolver: { intent, _ in
-                try layout()
+                try layout(arrived: landing != nil && intent.pinned != nil)
                 guard intent.bundle == BrowserIntent.chrome,
                     intent.target == address || intent.target == label || intent.pinned != nil
                 else { throw BrowserPicker.unavailable }
@@ -56,7 +79,7 @@ enum BrowserFixture {
             try require(current() == base + (args[1] == "detail" ? "/detail" : "/target"), "wrong_active_tab")
             return
         }
-        guard ["check", "follow", "hide"].contains(args[1]) else { throw BrowserPicker.unavailable }
+        guard ["check", "follow", "hide", "transition"].contains(args[1]) else { throw BrowserPicker.unavailable }
         let start = Date().timeIntervalSince1970
         // The harness launched Chrome *before* this process. Restore its
         // signed Codex host explicitly after manipulating the disposable PID.
@@ -67,6 +90,46 @@ enum BrowserFixture {
         func select(_ target: BrowserTarget?, strict: Bool = true, ax: Bool = false) throws -> BrowserSelection {
             let intent = BrowserIntent(bundle: BrowserIntent.chrome, target: target, required: strict)
             return try BrowserPicker.select(intent, in: app, accessibilityOnly: ax)
+        }
+        if args[1] == "transition", let landing {
+            defer { if let origin { _ = origin.restore(since: start) } }
+            print("transition: select portal")
+            let first = try select(address)
+            guard let start = first.chrome else { throw BrowserPicker.unavailable }
+            var args: Object = ["task": "Open terminal", "mode": "act", "browser_url": base + "/target"]
+            if flow != "unknown" {
+                args["browser_destination_origin"] =
+                    URL(string: "/", relativeTo: URL(string: flow == "wrong" ? base : landing))!.absoluteString
+            }
+            let before = start.begin(try Request(args))
+            print("transition: confirm portal")
+            try first.confirm()
+            let signal = try Data(contentsOf: URL(string: base + "/advance")!)
+            try require(String(decoding: signal, as: UTF8.self) == "ready", "navigation_timeout")
+            let result = start.completed(before)
+            if flow == "double" || flow == "wrong" {
+                try require(
+                    result.tab == nil && result.kind == (flow == "double" ? .ambiguous : .unexpected),
+                    "unsafe_landing")
+                return
+            }
+            try require(
+                result.kind == (flow == "redirect" ? .crossOrigin : .newTab), "transition_" + result.kind.rawValue)
+            try require(result.needsConfirmation == (flow == "unknown"), "confirmation")
+            try require(result.address == digest(landing), "wrong_landing")
+            try layout(arrived: true)
+            print("transition: switch away")
+            _ = try select(.url(base + "/right"))
+            let intent = BrowserIntent(
+                bundle: BrowserIntent.chrome, target: nil, required: true,
+                from: "fixture", pinned: result.tab, landingAddress: result.address)
+            print("transition: follow landing")
+            let next = try BrowserPicker.select(intent, in: app)
+            print("transition: confirm landing")
+            try next.confirm()
+            try require(current() == landing, "wrong_follow")
+            try layout(arrived: true)
+            return
         }
         if args[1] == "follow" || args[1] == "hide" {
             defer { if let origin { _ = origin.restore(since: start) } }
@@ -83,9 +146,10 @@ enum BrowserFixture {
             let first = try select(address)
             guard case .selected(let anchor) = first.chrome else { throw BrowserPicker.missing }
             let window = try select(nil, strict: false)
-            try require(window.chrome?.completed() == anchor, "wrong_window_anchor")
+            let probe = ChromeJourney(inventory: nil, destination: nil, acting: false)
+            try require(window.chrome?.completed(probe).tab == anchor, "wrong_window_anchor")
             let visit = ChromeStart.visit(anchor.process, addressHash: digest(base + "/target"))
-            try require(visit.completed() == anchor, "wrong_visit_anchor")
+            try require(visit.completed(probe).tab == anchor, "wrong_visit_anchor")
             let follow = BrowserIntent(bundle: BrowserIntent.chrome, target: nil, required: true, pinned: anchor)
             guard let missing = ChromeTab(process: anchor.process, id: "missing", address: base + "/target")
             else { throw BrowserPicker.unavailable }
@@ -116,7 +180,7 @@ enum BrowserFixture {
                 try require(found.outcome == .tab && found.valid(), "lost_tab")
                 try layout()
                 if path == "/detail" {
-                    try require(visit.completed() == nil, "stale_visit")
+                    try require(visit.completed(probe).tab == nil, "stale_visit")
                     do {
                         _ = try select(address)
                         throw Problem("stale_url_accepted", "")

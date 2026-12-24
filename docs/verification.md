@@ -67,3 +67,9 @@ Adding `--live` runs **three real Skydive actions** in a temporary Codex thread.
 Run `make browser-check` with Google Chrome in `/Applications`. The test uses an isolated temporary profile, two windows and four loopback pages. It exercises the Accessibility fallback, missing targets and changed selections. With existing Chrome Automation access it injects one read timeout, locates a background tab by URL and verifies that a subsequent tab switch invalidates the selection. The browser lookup is pinned to the test child. This check sends no Skydive tasks.
 
 For an optional end-to-end check, run `python3 -B scripts/check_browser.py --live` from Codex Desktop after building the fixture. This spends allowance on **two real observations** and exposes the desktop to Skydive. Hide sensitive windows first. A temporary Codex thread reads separate random values on the same page. The script checks the answers, return to Codex, window and tab counts and HTTP requests. The fixture uses the production MCP server with browser lookup restricted to the temporary Chrome process. Keep results local.
+
+## Check redirects and new tabs
+
+Run `make .build/browser-fixture` and `python3 -B scripts/check_transitions.py` with Chrome Automation available. Two random loopback origins simulate a portal and a terminal. The suite covers a login redirect, delayed blank tab, popup, two competing tabs, an unexpected site and an unconfirmed destination. It checks native window and tab counts, HTTP loads and the selected destination after returning focus. Only the disposable non-live profile allows scripted popups.
+
+Adding `--live` sends **four real Skydive tasks** and exposes the desktop. Start in Codex Desktop with private material hidden. Use `--flow redirect` or `--flow new` for just two tasks. The second step uses the first receipt, checks a fresh status code and verifies one server-side action. Keep results local.

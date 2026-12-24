@@ -36,10 +36,13 @@ struct Ticket: Codable {
     let promptHash: String
     let fields: [String]
     let answerHash: String?
+    let destinationHash: String?
     let evidence: Evidence?
     let browser: BrowserOutcome?
     var chromeStart: ChromeStart?
-    var chromeTab: ChromeTab?
+    var chromeTab: ChromeTab?  // Read completed pre-0.8 receipts.
+    var journey: ChromeJourney?
+    var landing: ChromeLanding?
     var row: Int64?
     var submission: String?
     var proof: Bool?
@@ -63,6 +66,7 @@ struct Ticket: Codable {
         scopeHash = request.scopeHash
         fields = request.fields
         answerHash = request.answerHash
+        destinationHash = request.browser?.destination
         self.evidence = evidence
         self.browser = browser
         promptHash = digest(request.prompt(marker: String(id.prefix(12)).uppercased(), browserOutcome: browser))
@@ -133,6 +137,12 @@ final class Ledger {
     func previous(_ request: Request, now: Double) throws -> Ticket? {
         // A changed assertion must never turn a retry into a second action.
         func compatible(_ ticket: Ticket) throws -> Ticket {
+            guard ticket.destinationHash == request.browser?.destination else {
+                throw Problem(
+                    "check_conflict",
+                    "This step has a different landing check. Read its original receipt. Do not repeat the navigation."
+                )
+            }
             guard ticket.answerHash == request.answerHash else {
                 throw Problem(
                     "check_conflict",
@@ -158,11 +168,17 @@ final class Ledger {
         }.map(compatible)
     }
 
-    func chromeTab(_ id: String, scope: String) throws -> ChromeTab {
-        guard let ticket = try? ticket(id), ticket.scopeHash == scope, let tab = ticket.chromeTab else {
-            throw BrowserPicker.expired
+    func continuation(_ id: String, scope: String, confirmation: String? = nil) throws -> (ChromeTab, String?) {
+        guard let ticket = try? ticket(id), ticket.scopeHash == scope else { throw BrowserPicker.expired }
+        if let landing = ticket.landing {
+            guard let tab = landing.tab else { throw BrowserPicker.expired }
+            if landing.needsConfirmation || confirmation != nil {
+                guard let confirmation, confirmation == landing.address else { throw BrowserPicker.targetChanged }
+            }
+            return (tab, landing.address)
         }
-        return tab
+        guard confirmation == nil, let tab = ticket.chromeTab else { throw BrowserPicker.expired }
+        return (tab, nil)
     }
 
     func ticket(_ id: String) throws -> Ticket {

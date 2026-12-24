@@ -33,6 +33,12 @@ def pages(scenario=None):
 
         def do_GET(self):
             name = self.path.split("/")[-1]
+            if (name == "signin" and self.path == prefix + "/signin"
+                    and hasattr(scenario, "redirect")):
+                self.send_response(302)
+                self.send_header("Location", scenario.redirect)
+                self.end_headers()
+                return
             if (name in ("advance", "wait") and self.path == prefix + "/" + name
                     and hasattr(scenario, "route")):
                 body = scenario.route(name).encode()
@@ -83,10 +89,12 @@ def pages(scenario=None):
 
 
 @contextmanager
-def chrome(base, home, seen):
+def chrome(base, home, seen, *, allow_test_popups=False):
     command = [str(CHROME), "--user-data-dir=" + str(Path(home) / "profile"),
                "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
                "--disable-sync", "--disable-extensions", "--disable-component-update", "--window-size=960,700"]
+    if allow_test_popups:
+        command.append("--disable-popup-blocking")
     browser = subprocess.Popen(command + [base + "/left", base + "/target"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

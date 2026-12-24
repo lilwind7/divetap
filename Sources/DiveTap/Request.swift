@@ -5,7 +5,7 @@ struct Request {
     static let names: Set<String> = [
         "task", "context", "mode", "fields", "key", "check_app", "check_text", "wait_seconds", "launch",
         "return_to_codex", "focus_app", "browser_url", "browser_title", "browser_from", "reuse_browser",
-        "expect_answer",
+        "expect_answer", "browser_destination_origin", "browser_confirm_url",
     ]
     let task: String
     let context: String
@@ -117,6 +117,7 @@ struct Request {
             case nil: break
             }
         }
+        if let confirmation = browser?.confirmation { identity.append(["confirmation", confirmation]) }
         fingerprint = digest(encode(identity))
     }
 

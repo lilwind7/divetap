@@ -33,6 +33,10 @@ See [MIT notices](../THIRD_PARTY_NOTICES.md). Skydive, ChatGPT and Codex are sep
 
 ## Trade-offs
 
+[Chrome continuation](../Sources/DiveTap/ChromeJourney.swift) compares the final page with the pre-dispatch state. A successful recent receipt must still be the latest task before and after sampling. Two matching reads of a loaded HTTP(S) page precede focus return. A pending action retains a digest of sorted normal tab IDs. Removing the one new foreground ID must reproduce that digest. An existing unrelated tab, a missing source or multiple changes cannot qualify.
+
+For a selected tab, only an action can cross origins or transfer to a new tab. A trusted destination origin enables automatic continuation. Otherwise only a candidate is returned and the client must confirm the exact URL. The first continuation checks the landing address, native tab ID and process generation through dispatch. Subsequent same-tab transitions retain same-origin flexibility. Receipt replay uses the saved decision. Changing only a destination check cannot resend the navigation.
+
 Chrome's first scriptable window can report an index above one. DiveTap compares the first window ID with the selected ID before raising a window and during preflight. On an index conflict, the focused standard window must uniquely match the selected window's bounds. Coordinates stay in memory. A different window ID always vetoes dispatch.
 
 - The Accessibility window must match a unique normal WindowServer window by bounds. Matching uses no chat titles or transcript. A work app named by `focus_app` is raised only for a new dispatch. When a work process is known, the return accepts that process or signed Skydive in front. An idle timer alone cannot distinguish desktop automation from manual input.

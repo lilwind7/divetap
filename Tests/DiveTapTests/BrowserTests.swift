@@ -290,8 +290,14 @@ final class BrowserTests: XCTestCase {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let fake = Fake()
-        let runner = Runner(ledger: try Ledger(root: dir), source: fake, desktop: fake)
+        var runner = Runner(ledger: try Ledger(root: dir), source: fake, desktop: fake)
         let tab = try XCTUnwrap(ChromeTab(process: .init(pid: 1, launch: 42), id: "local-tab", address: page))
+        runner.beginJourney = { _, _ in ChromeJourney(inventory: nil, destination: nil, acting: false) }
+        runner.completeJourney = { _, _ in ChromeLanding(.sameTab, tab) }
+        fake.afterCommit = { [unowned fake] in
+            fake.floor += 1
+            fake.nativeID = fake.floor
+        }
         fake.selectBrowser = { intent in
             if intent.from != nil { XCTAssertEqual(intent.pinned, tab) }
             return BrowserSelection(outcome: .tab, app: nil, chrome: .selected(tab), valid: { true })
@@ -299,7 +305,7 @@ final class BrowserTests: XCTestCase {
         let pending = try runner.run(Request(["task": "Read", "browser_url": page, "wait_seconds": 0]))
         XCTAssertNil(pending["browser_from"])
         let id = try XCTUnwrap(pending["id"] as? String)
-        XCTAssertThrowsError(try runner.ledger.chromeTab(id, scope: digest(Request.clientScope)))
+        XCTAssertThrowsError(try runner.ledger.continuation(id, scope: digest(Request.clientScope)))
         fake.mode = "done"
         let result = try runner.result(id: id, wait: 0)
         XCTAssertEqual(result["browser_from"] as? String, id)

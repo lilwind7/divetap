@@ -20,7 +20,9 @@ enum CLI {
         --focus-app ID       Bring the running work app forward by bundle ID before sending
         --browser-url URL    Require an existing tab at this exact HTTP(S) address
         --browser-title TEXT Require an existing tab with this exact title instead
-        --browser-from ID    Follow the same Chrome tab after same-origin navigation
+        --browser-from ID    Continue from a verified Chrome receipt
+        --browser-destination-origin ORIGIN   Expected HTTP(S) site after one Chrome action
+        --browser-confirm-url URL             Verify a candidate against an independently known URL
         --reuse-browser      Check the named or default browser for an existing window
         --no-browser-reuse   Skip browser selection for an explicitly separate window or tab
         --stay               Leave the work window in front when the task finishes
@@ -53,7 +55,8 @@ enum CLI {
             "--wait": "wait_seconds", "--act": "mode", "--fields": "fields", "--launch": "launch",
             "--stay": "return_to_codex", "--return-to-codex": "return_to_codex",
             "--focus-app": "focus_app", "--browser-url": "browser_url", "--browser-title": "browser_title",
-            "--browser-from": "browser_from",
+            "--browser-from": "browser_from", "--browser-destination-origin": "browser_destination_origin",
+            "--browser-confirm-url": "browser_confirm_url",
             "--reuse-browser": "reuse_browser", "--no-browser-reuse": "reuse_browser",
         ]
         while let word = remaining.popFirst() {
