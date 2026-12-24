@@ -1,0 +1,37 @@
+Sources/DiveTap/MCP.swift
+  s_d1e844fb336ba6::t_3fe36389d56231 32
+docs/verification.md
+  s_d1e844fb336ba6::t_8a5a17b45dcb0f 67
+docs/usage.md
+  s_d1e844fb336ba6::t_be7ed0972976f9 64-72
+Sources/DiveTap/Browser.swift
+  s_d1e844fb336ba6::t_3421de0b823b6d 10,13,23,26-27,30-31,34-35,41,143
+Sources/DiveTap/ChromeTabs.swift
+  s_d1e844fb336ba6::t_c4a008cdb174d6 47-78,86-89,126,145,153-156,173-175,177,192-196,199-201,209-210,213-221,224-225,227-228,269,283-292
+Sources/DiveTap/Support.swift
+  s_d1e844fb336ba6::t_95b24258cd498a 6,32-35
+skills/divetap/SKILL.md
+  s_d1e844fb336ba6::t_1a43a21c159eaf 17
+Tests/DiveTapTests/BrowserTests.swift
+  s_d1e844fb336ba6::t_0929b2e3497575 1,9-30,37-47,54-82,84-86
+scripts/browser_fixture.swift
+  s_d1e844fb336ba6::t_96b47c15062c39 123-132,136-146,148-154
+docs/usage.zh-CN.md
+  s_d1e844fb336ba6::t_77baaf7137e311 17-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "eaa61d43ca354a47f67dc4498b30105baecfded3",
+  "prompts": {},
+  "sessions": {
+    "s_d1e844fb336ba6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28808-c0eb-71a1-b352-0e456f7dc1f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "congjun <congjun@didiglobal.com>"
+    }
+  }
+}
