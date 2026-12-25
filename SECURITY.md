@@ -20,7 +20,9 @@ For independent stdio connections, the server checks its original installed exec
 
 ## Data on your Mac
 
-For browser tasks, [the picker](Sources/DiveTap/Browser.swift) can bring a window forward and change the selected tab, including before an observation. If Automation is already available, [the Chrome adapter](Sources/DiveTap/ChromeTabs.swift) queries the running process by PID. It checks window mode before comparing tab URLs or titles. Its only write operations select a tab or move a window to the front. The Accessibility fallback checks exposed window addresses or native tab labels. It cannot reliably distinguish every private browsing mode. Keep private windows out of the session.
+In `inspect` mode, Skydive can use relevant context and navigate the named app or site for a read-only lookup. This mode bypasses local tab selection and cannot be combined with a strict selector. Treat the current request as the only source of permission. These instructions do not isolate prior memory.
+
+For strict browser tasks, [the picker](Sources/DiveTap/Browser.swift) can bring a window forward and change the selected tab, including before an observation. If Automation is already available, [the Chrome adapter](Sources/DiveTap/ChromeTabs.swift) queries the running process by PID. It checks window mode before comparing tab URLs or titles. Its only write operations select a tab or move a window to the front. The Accessibility fallback checks exposed window addresses or native tab labels. It cannot reliably distinguish every private browsing mode. Keep private windows out of the session.
 
 Chrome title discovery is limited to observation requests and requires one title matching all supplied terms in eligible windows. A page can choose its own title. Verify the environment and account independently. After a new tab or redirect, use a trusted origin from outside the landing page. Origin confirmation still requires the captured full URL digest, tab ID and process generation to match during the first follow-up.
 

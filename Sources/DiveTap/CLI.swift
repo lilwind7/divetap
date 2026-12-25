@@ -9,13 +9,14 @@ enum CLI {
         divetap demo --live                         Use your screen and Skydive allowance
         divetap lab [--row 1|2|3]                  Open the local board, optionally pin a test row
         divetap preview [options] 'task'            Inspect what would be sent
-        divetap run [options] 'task'                Submit one bounded step
+        divetap run [options] 'task'                Submit one bounded goal
         divetap result ID [--wait 0..45]           Reconnect without resubmitting
         divetap result --key KEY                    Recover without knowing the ID
         divetap mcp                                 Serve JSON-RPC over stdin/stdout
 
         --context 'facts'    Include only relevant context from this conversation
-        --act                Allow UI interaction. Default asks for observation only
+        --inspect            Navigate and compare in one read-only lookup, without tab selection
+        --act                Allow authorized UI changes. Default asks for observation only
         --launch             If stopped, open Skydive from the running ChatGPT sidebar
         --focus-app ID       Bring the running work app forward by bundle ID before sending
         --browser-url URL    Require an existing tab at this exact HTTP(S) address
@@ -56,7 +57,8 @@ enum CLI {
         let names = [
             "--context": "context", "--key": "key", "--app": "check_app", "--expect": "check_text",
             "--expect-answer": "expect_answer",
-            "--wait": "wait_seconds", "--act": "mode", "--fields": "fields", "--launch": "launch",
+            "--wait": "wait_seconds", "--act": "mode", "--inspect": "mode", "--fields": "fields",
+            "--launch": "launch",
             "--stay": "return_to_codex", "--return-to-codex": "return_to_codex",
             "--focus-app": "focus_app", "--browser-url": "browser_url", "--browser-title": "browser_title",
             "--browser-from": "browser_from", "--browser-destination-origin": "browser_destination_origin",
@@ -79,7 +81,7 @@ enum CLI {
                     continue
                 }
                 if key == "mode" {
-                    args[key] = "act"
+                    args[key] = word == "--inspect" ? "inspect" : "act"
                     continue
                 }
                 guard let value = remaining.popFirst() else { throw Problem.invalid("Missing value for \(word).") }

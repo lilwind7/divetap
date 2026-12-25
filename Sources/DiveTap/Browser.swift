@@ -67,10 +67,12 @@ enum BrowserPicker {
         "browser_unavailable", "Show one running browser instance with a usable window. No task was sent.")
     static let missing = Problem(
         "browser_tab_not_found",
-        "No matching accessible tab. No Skydive task sent. Confirm the latest browser_from, current URL or title. A unique browser_title_contains lookup can observe an existing page. Never open a replacement."
+        "No tab matched. No task sent. For a general read-only lookup use inspect without selectors. For a required tab verify its receipt or exact identity. Never repeat a prior action."
     )
     static let ambiguous = Problem(
-        "browser_tab_ambiguous", "Several tabs match. Select the intended tab or use a more specific address.")
+        "browser_tab_ambiguous",
+        "Several tabs match. No task sent. For a general read-only lookup use inspect without selectors. If the user requires one tab, confirm its identity."
+    )
 
     static func candidate<T>(_ matches: [T], current: T?, required: Bool) throws -> T? {
         if let current { return current }

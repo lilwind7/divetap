@@ -21,7 +21,10 @@ struct Runner {
     ) throws -> Runner {
         let ledger = try Ledger()
         var target: CodexWindow?
-        if demo { target = CodexWindow.capture(nil) }
+        if demo {
+            try CodexWindow.requireDesktop()
+            target = CodexWindow.capture(nil)
+        }
         // A stopped app can have no open WAL. Launch before opening its store,
         // but only for a new, authorized action while holding the desktop lock.
         if let request, try ledger.previous(request, now: Date().timeIntervalSince1970) == nil {
@@ -29,6 +32,9 @@ struct Runner {
                 _ = try ledger.continuation(
                     id, scope: request.scopeHash, confirmation: request.browser?.confirmation)
             }
+            // A locked Mac may expose application objects in place of real
+            // windows. Only gate fresh submissions. Receipt reads still work.
+            try CodexWindow.requireDesktop()
             target = CodexWindow.capture(
                 request.returnToCodex, workApp: request.focusApp ?? request.check?.bundle, fromMCP: fromMCP)
             if request.launch { try HostLauncher.openIfNeeded(cancelled: interrupted) }

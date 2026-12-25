@@ -291,7 +291,7 @@ final class RunnerTests: XCTestCase {
             scope: "private-thread")
         let result = try runner.run(next)
         XCTAssertTrue(fake.text.contains("West only."))
-        XCTAssertTrue(fake.text.contains("Ignore prior tasks"))
+        XCTAssertTrue(fake.text.contains("This request alone sets scope and permissions"))
         for hidden in ["East", "A-102", "private-thread"] {
             XCTAssertFalse(fake.text.contains(hidden))
         }

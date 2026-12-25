@@ -17,9 +17,23 @@ The skill puts relevant facts in `context`. A short task is easier to verify. Do
 | MCP tool | Purpose |
 | --- | --- |
 | `divetap_doctor` | Check the running app, signature, Accessibility access, event access, supported controls and local store. No task. |
-| `divetap_run` | Send one authorized step. Returns a ticket, a reply when available and the status of any independent check. |
+| `divetap_run` | Send one authorized goal. Returns a ticket, a reply when available and the status of any independent check. |
 | `divetap_result` | Read a ticket by `id` or `key`. Can wait up to 45 seconds. Never submits a task. |
 | `divetap_demo` | Simulate recovery offline. Only `{"live":true}` requests the isolated Lab exercise on the real desktop. |
+
+### Look up several facts in one call
+
+Use `mode: "inspect"` (CLI `--inspect`) for questions that require navigation. Provide the goal and scope. Skydive chooses how to find the views, compare them and return the results. No tab title, address or preliminary browser call is needed.
+
+```json
+{
+  "mode": "inspect",
+  "focus_app": "com.google.Chrome",
+  "task": "In the existing release dashboard, compare the payments service build versions and health in staging and production. Report both environments together. Do not deploy."
+}
+```
+
+Inspection skips the native tab picker. A required tab or receipt cannot be silently dropped. Use the strict selection options below with `observe` or `act` when the exact tab matters.
 
 ### Following each step
 
@@ -109,7 +123,7 @@ A successful structured reply has `status: "reported"` and `data` with exactly t
 
 Codex supplies the latest target, a single action or observation, its stopping point and what to return. Validate identifiers from earlier replies against trusted data before using them. Keep earlier instructions out of the request when the user changes direction. The bridge does not load the conversation or accumulate a second history.
 
-Every MCP and CLI step asks Skydive to use only the current request and the visible task screen, ignoring earlier tasks, memory and shared notes. If required details are missing or conflict, Skydive should stop before acting and return a question (`needs_input`). Resolve it in Codex before sending a new step. These instructions do not erase or isolate Skydive memory across chats. Keep sensitive data out of prompts and off the screen.
+Skydive may use relevant context to navigate. The current request sets the scope and permissions. Check current facts on screen. If required details are missing or conflict, Skydive should stop before acting and return a question (`needs_input`). Resolve it in Codex before sending a new step. These instructions do not erase or isolate Skydive memory across chats. Keep sensitive data out of prompts and off the screen.
 
 For example, after checking a mobile build, the user asks to inspect **Desktop** instead. Codex knows the intended revision from a local build manifest.
 
@@ -153,10 +167,10 @@ A zero-second wait returns after dispatch and an initial lookup. If the request 
 ### Options and limits
 
 - `task` is required. `context` is optional. Together they may use 700 UTF-16 units on one line, excluding surrounding whitespace and control characters.
-- `mode` defaults to `observe`, which asks Skydive to look only. Use `act` for a permitted interaction. Neither mode restricts macOS access.
+- `mode` defaults to `observe`, which asks Skydive to look only. Use `inspect` for read-only navigation or `act` for authorized changes. These are instructions, not OS-level restrictions.
 - `fields` accepts 1–8 unique keys. Use 1–24 ASCII letters, digits or underscores per key and start with a letter. Omit it for a short text answer.
 - `check_app` and `check_text` go together in `act` mode. The expected label can use up to 256 UTF-16 units.
-- `wait_seconds` is an integer from 0 to 45. Default reply waits are 25 seconds for a run, 10 for an MCP result and 0 for a CLI result. UI preparation takes additional time.
+- `wait_seconds` is an integer from 0 to 45. Default reply waits are 40 seconds for inspection, 25 for other runs, 10 for an MCP result and 0 for a CLI result. UI preparation takes additional time.
 - Choose a fresh, hard-to-guess `key` for each intentional step. Use up to 80 ASCII letters, digits, underscores, hyphens or dots. A leading dot is invalid. Within 24 hours the same key and input return the prior ticket. Different input with the same key is rejected. Both key and ID recovery require the original thread or fallback scope. A key already reserved outside that scope returns `key_unavailable` without sending a task. Resume the original thread to check an interrupted step. Do not change its key to retry.
 - Without a key, identical inputs reuse the previous ticket for 90 seconds in that same Codex thread, fallback connection or CLI scope (thread, session or parent process). Use an explicit key for recovery after a restart. Use a fresh key for an intentional new observation after the screen changes.
 - A wait never restarts the task. Cancellation stops the bridge’s wait. To stop desktop activity, use Skydive’s Stop control or press Esc twice within a second.
@@ -219,6 +233,8 @@ A queued refresh does not guarantee an immediate switchover in every client. An 
 **Missing tools** Check `codex mcp get divetap`, start a fresh chat and run the doctor from that chat. Existing conversations can use the CLI. A sandboxed CLI may not see the actual desktop. Follow the host's normal approval flow.
 
 **Not ready** Open Skydive from ChatGPT, complete onboarding and try a typed request. Keep one instance running, with voice off and the English text composer empty. Check the actual host’s Accessibility permission. The doctor cannot check remaining allowance, account eligibility or connectivity.
+
+**Desktop unavailable** `screen_locked` and `desktop_unavailable` prevent new submissions. Unlock the Mac or resume its active session. Existing receipts remain queryable. An unreadable editor returns `editor_unavailable`. Only confirmed unsent text returns `existing_draft`.
 
 **Draft or focus error** Check the composer yourself. A partial draft may remain. Do not press Return on text you have not reviewed. Avoid moving the mouse during a task.
 

@@ -36,19 +36,37 @@ final class Skydive {
     }
 
     private static let draft = Problem(
-        "existing_draft", "Skydive has a draft or the editor is unavailable. Clear it yourself when ready.")
+        "existing_draft", "Skydive has unsent text. Nothing sent. Preserve the draft and wait for the user.")
+    private static let unavailable = Problem(
+        "editor_unavailable",
+        "Cannot read the Skydive input field. Nothing sent. Check typing mode before retrying.")
+
+    static func checkEditor(_ text: String?) throws {
+        guard let text else { throw unavailable }
+        guard text.isEmpty else { throw draft }
+    }
     private static let focus = Problem(
         "focus_lost",
         "Could not verify the exact Skydive input and focus. No Return was sent. Inspect the composer.")
 
     private func idleEditor() throws -> AX? {
+        try CodexWindow.requireDesktop()
         let menu = try Menu(root: root)
         try menu.ensureIdle()
         if menu.closed {
             guard launcher == nil else { throw Menu.incompatible }
             return nil
         }
-        guard let field = editor, field.string("Value") == "" else { throw Self.draft }
+        // A menu can become visible before SwiftUI exposes the input field.
+        var field = editor
+        var text = field?.string("Value")
+        if text == nil {
+            pump(0.15)
+            try Menu(root: root).ensureIdle()
+            field = editor
+            text = field?.string("Value")
+        }
+        try Self.checkEditor(text)
         return field
     }
 
@@ -114,7 +132,7 @@ final class Skydive {
             else {
                 throw Problem("composer", "Open the Skydive text composer and turn off voice before trying again.")
             }
-            guard let opened = try idleEditor() else { throw Self.draft }
+            guard let opened = try idleEditor() else { throw Self.unavailable }
             field = opened
         }
         if !focused(field) {
@@ -236,6 +254,7 @@ final class Skydive {
         let previous = workApp ?? NSWorkspace.shared.frontmostApplication
         let field = try prepare()
         try OfficialApp.verify(app)
+        try CodexWindow.requireDesktop()
         try compose(text, into: field)
         var sent = false
         defer { if !sent { discardUnsent(text, field: field) } }
@@ -247,8 +266,10 @@ final class Skydive {
                 focused(field) && field.string("Value")?.utf8.elementsEqual(text.utf8) == true
             })
         guard focused(field), field.string("Value")?.utf8.elementsEqual(text.utf8) == true else { throw Self.focus }
+        try CodexWindow.requireDesktop()
         try commit()
-        guard focused(field), field.string("Value")?.utf8.elementsEqual(text.utf8) == true else { throw Self.focus }
+        guard CodexWindow.unlocked(), focused(field), field.string("Value")?.utf8.elementsEqual(text.utf8) == true
+        else { throw Self.focus }
         post(enter)
         sent = true
         // The composer may have covered the work window. Only the matching
@@ -297,6 +318,7 @@ struct MacDesktop: Desktop {
             info["skydive_version"] =
                 app.bundleURL.flatMap { Bundle(url: $0) }?.object(
                     forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+            try CodexWindow.requireDesktop()
             info["composer"] = try Skydive(app: app, access: access).inspect()
         } catch let issue as Problem { problems.append(issue.output) } catch {
             problems.append(Menu.incompatible.output)

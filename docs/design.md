@@ -2,7 +2,7 @@
 
 [English](../README.md) · [简体中文](../README.zh-CN.md) · [Protocol](usage.md)
 
-The unit of work is one visible desktop step. Suppose a user is debugging a layout regression. Codex knows the current branch, the preview and the previous fix. It can ask Skydive for the one missing observation, then use the answer to inspect the right source files and run tests. The [skill](../skills/divetap/SKILL.md) teaches this division of work. The executable has no chat-history reader.
+The unit of work is one authorized outcome. A read-only lookup can cover multiple views without a tab selector or an intermediate receipt per click. Suppose a user is debugging a layout regression. Codex knows the current branch, the preview and the previous fix. It can ask Skydive for the one missing observation, then use the answer to inspect the right source files and run tests. The [skill](../skills/divetap/SKILL.md) teaches this division of work. The executable has no chat-history reader.
 
 ## Where the ideas came from
 

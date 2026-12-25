@@ -26,10 +26,17 @@ extension CodexWindow {
         return false
     }
 
+    static func requireDesktop(_ session: Object? = CGSessionCopyCurrentDictionary() as? Object) throws {
+        if session?["CGSSessionScreenIsLocked"] as? Bool == true {
+            throw Problem("screen_locked", "Unlock this Mac before starting a new desktop task. No task sent.")
+        }
+        guard let session, session["kCGSSessionOnConsoleKey"] as? Bool != false else {
+            throw Problem("desktop_unavailable", "Switch to the active Mac desktop. No task sent.")
+        }
+    }
+
     static func unlocked() -> Bool {
-        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else { return false }
-        return session["CGSSessionScreenIsLocked"] as? Bool != true
-            && session["kCGSSessionOnConsoleKey"] as? Bool != false
+        (try? requireDesktop()) != nil
     }
 
     static func host() -> NSRunningApplication? {
