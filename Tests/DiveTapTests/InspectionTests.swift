@@ -45,12 +45,25 @@ final class InspectionTests: XCTestCase {
             XCTAssertTrue(fake.text.contains("No edits"))
             XCTAssertTrue(fake.text.contains("Use relevant context"))
             XCTAssertTrue(fake.text.contains("Resolve missing details within scope"))
-            XCTAssertTrue(fake.text.contains("Return findings together with gaps"))
+            XCTAssertTrue(fake.text.contains("concrete reason for any gaps"))
             XCTAssertFalse(fake.text.contains("stop before acting"))
             XCTAssertFalse(fake.text.contains("Ignore prior tasks"))
             XCTAssertFalse(fake.text.contains("No clicks"))
             XCTAssertFalse(fake.text.contains("stop there"))
         }
+    }
+
+    func testInspectionCanExplainBlockerInsteadOfFillingUnknowns() throws {
+        let request = try Request(lookup)
+        let prompt = request.prompt(marker: "ABC")
+        XCTAssertTrue(prompt.contains("use NO with the last view and blocker"))
+        XCTAssertTrue(prompt.contains("For OK only"))
+        let reply = try XCTUnwrap(
+            Reply(
+                title: "NO Dashboard requires sign-in ABC", marker: "ABC", fields: request.fields))
+        XCTAssertEqual(reply.status, "blocked")
+        XCTAssertEqual(reply.text, "Dashboard requires sign-in")
+        XCTAssertNil(reply.values)
     }
 
     func testExplicitConstraintsCannotBeLost() throws {

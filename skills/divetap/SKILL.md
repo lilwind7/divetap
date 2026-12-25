@@ -19,7 +19,7 @@ Example of one lookup:
 {
   "mode": "inspect",
   "focus_app": "com.google.Chrome",
-  "task": "In the existing release dashboard, find the payments service. Compare staging and production build versions and health. Return both environments together and mark any missing values. Do not deploy or open a console.",
+  "task": "In the existing release dashboard, find the payments service. Compare staging and production build versions and health. Return both environments together and explain any gaps. Do not deploy or open a console.",
   "key": "payments-release-compare-17"
 }
 ```
@@ -38,4 +38,4 @@ If an optional title probe failed with `sent: false` and the goal is a general r
 
 - On `pending`, wait with `divetap_result` and the same ID. Poll for progress for up to two minutes. Do not narrate routine polls. On `unconfirmed`, check the original receipt once more. Never repeat an uncertain action. Stopping a wait does not stop Skydive.
 - After reconnect, recover the original receipt by ID or key in the same thread within 24 hours. Never transfer receipts between threads. If MCP is unavailable before any submission, use `~/.local/bin/divetap run --json` on stdin. CLI and MCP receipt scopes differ.
-- On `missing_context`, resolve references in this chat. On `needs_input` or `blocked`, report useful partial findings and resolve only the missing detail. `reported` is a claim. `verified` covers only the named local label. Check consequential effects independently before continuing.
+- On `missing_context`, resolve references in this chat. On `needs_input` or `blocked`, report useful partial findings and resolve only the missing detail. `reported` is a claim. Check that it answers the question. Unknown values alone do not complete a lookup. `verified` covers only the named local label. Check consequential effects independently before continuing.

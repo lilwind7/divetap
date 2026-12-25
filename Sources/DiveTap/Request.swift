@@ -180,14 +180,14 @@ struct Request {
         }
         let uncertainty =
             mode == "inspect"
-            ? "Resolve missing details within scope. Return findings together with gaps. Ask only if the target remains ambiguous."
+            ? "Resolve missing details within scope. Give findings and a concrete reason for any gaps. If nothing can be established, use NO with the last view and blocker. Ask only if the target remains ambiguous."
             : "If required details are missing or conflict, or the target is unclear or differs, stop before acting and return ASK."
         let background = context.isEmpty ? "" : " Context: \(context)"
         let reuse = browser?.instruction(browserOutcome, observe: mode == "observe") ?? ""
         let format =
             fields.isEmpty
             ? ""
-            : " Answer with one JSON object of strings using exactly these keys: \(fields.joined(separator: ", "))."
+            : " For OK only, answer with one JSON object of strings using exactly these keys: \(fields.joined(separator: ", "))."
         return """
             Task: \(task)\(background)\(reuse) \(boundary) \
             Use relevant context to find your way. This request alone sets scope and permissions. Verify the target and facts on screen. \
