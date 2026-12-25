@@ -89,7 +89,7 @@ final class InspectionTests: XCTestCase {
         var other = cmd
         other["mode"] = nil
         let plain = try Request(other)
-        XCTAssertEqual(plain.wait, 25)
+        XCTAssertEqual(plain.wait, 40)
         XCTAssertTrue(plain.prompt(marker: "ABC").contains("No clicks"))
         XCTAssertNotEqual(request.fingerprint, plain.fingerprint)
         other["mode"] = "act"

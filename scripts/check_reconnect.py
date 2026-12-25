@@ -56,8 +56,13 @@ def session(env, threads):
                 require(restored["thread"]["id"] == t, "Thread changed")
         for t in threads:
             status = client.send("mcpServerStatus/list", {"threadId": t, "serverName": "divetap"})
-            require(any(s["name"] == "divetap" and RUN in s["tools"] for s in status["data"]),
-                    "MCP server unavailable")
+            catalog = next((s["tools"] for s in status["data"] if s["name"] == "divetap"), {})
+            require(RUN in catalog and RESULT in catalog, "MCP server unavailable")
+            run = catalog[RUN]["inputSchema"]["properties"]
+            require("inspect" in run["mode"]["enum"], "Stale lookup modes after reconnect")
+            for name in (RUN, RESULT):
+                wait = catalog[name]["inputSchema"]["properties"]["wait_seconds"]
+                require(wait.get("default") == 40, "Stale receipt wait after reconnect")
 
         def call(index, name, args, error=None):
             reply = client.send("mcpServer/tool/call", {"threadId": threads[index], "server": "divetap",
@@ -104,6 +109,10 @@ def offline(home, legacy):
     (home / "pending").unlink()
     with session(env, threads) as call:
         blocked(call, 1, first, initial["key"])
+        rejected = call(0, RUN, {"task": "Check the dashboard", "mode": "inspect",
+                                 "browser_title": "Dashboard"}, "invalid_arguments")
+        require(rejected.get("sent") is False and "Do not poll" in rejected["next"],
+                "A preflight failure must not lead to a receipt lookup")
         recovered = call(0, RESULT, {"key": initial["key"]})
         require(recovered["browser_from"] == first, "Wrong pending receipt")
         require(call(0, RUN, initial).get("reused"), "Step replayed")

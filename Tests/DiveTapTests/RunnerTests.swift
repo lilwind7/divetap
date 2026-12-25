@@ -9,6 +9,10 @@ final class Fake: Desktop, TaskSource {
     var mode = "active"
     var reply = "OK a sample"
     var submission = "first"
+    var onWait: (() -> Void)?
+    func waitForChange(_ seconds: Double) {
+        if let onWait { onWait() } else { pump(seconds) }
+    }
     var beforeCommit: () throws -> Void = {}
     var afterCommit: () throws -> Void = {}
     var proof = false

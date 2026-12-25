@@ -23,7 +23,7 @@ default:
     } catch {
         let issue =
             error as? Problem ?? Problem("internal_error", "Operation failed. Inspect Skydive before retrying.")
-        print(encode(issue.output))
+        print(encode(command == "run" ? issue.runFailure : issue.output))
         exit(1)
     }
 }

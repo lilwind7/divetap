@@ -67,11 +67,11 @@ enum BrowserPicker {
         "browser_unavailable", "Show one running browser instance with a usable window. No task was sent.")
     static let missing = Problem(
         "browser_tab_not_found",
-        "No tab matched. No task sent. For a general read-only lookup use inspect without selectors. For a required tab verify its receipt or exact identity. Never repeat a prior action."
+        "No tab matched. No task sent. Keep required tab constraints. If selection was optional and read-only navigation is authorized, send the whole lookup with mode=inspect and no browser selectors. Do not guess another title."
     )
     static let ambiguous = Problem(
         "browser_tab_ambiguous",
-        "Several tabs match. No task sent. For a general read-only lookup use inspect without selectors. If the user requires one tab, confirm its identity."
+        "Several tabs match. No task sent. Keep required tab constraints. If selection was optional and read-only navigation is authorized, use mode=inspect without selectors. Do not guess another title or ask for a link based on this alone."
     )
 
     static func candidate<T>(_ matches: [T], current: T?, required: Bool) throws -> T? {

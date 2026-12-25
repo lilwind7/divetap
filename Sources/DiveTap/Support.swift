@@ -3,7 +3,7 @@ import CryptoKit
 import Foundation
 
 typealias Object = [String: Any]
-let version = "0.12.0"  // Keep in sync with tagged builds.
+let version = "0.12.1"  // Keep in sync with tagged builds.
 
 func digest(_ string: String) -> String {
     SHA256.hash(data: Data(string.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -36,6 +36,20 @@ struct Problem: Error, Equatable {
         {
             data["sent"] = false
         }
+        return data
+    }
+
+    // A run that fails before commit has no new receipt. An older request
+    // with a conflicting key, or an interrupted transport, is a different case.
+    var runFailure: Object {
+        var data = output
+        guard
+            data["sent"] as? Bool == false
+                || ["invalid_arguments", "missing_context", "focus_lost", "focus_app_unavailable"].contains(code)
+        else { return data }
+        data["sent"] = false
+        data["next"] =
+            "No new receipt. Do not poll divetap_result for this attempt. Resolve the cause before proceeding."
         return data
     }
 }

@@ -2,6 +2,7 @@ import Foundation
 
 /// Only the task and selected facts travel. The CLI's local scope never enters a prompt.
 struct Request {
+    static let defaultWait = 40
     static let names: Set<String> = [
         "task", "context", "mode", "fields", "key", "check_app", "check_text", "wait_seconds", "launch",
         "return_to_codex", "focus_app", "browser_url", "browser_title", "browser_from", "reuse_browser",
@@ -121,7 +122,7 @@ struct Request {
         } else {
             check = nil
         }
-        wait = try args.waitSeconds(default: mode == "inspect" ? 40 : 25)
+        wait = try args.waitSeconds(default: Self.defaultWait)
         var identity: [Any] = [task, context, mode, fields, check?.bundle ?? "", check?.targetHash ?? ""]
         // Preserve existing keys when no explicit work app was supplied.
         if let focusApp { identity.append(focusApp) }
@@ -170,7 +171,7 @@ struct Request {
         switch mode {
         case "inspect":
             boundary = """
-                Read-only lookup. Choose your own route within the named app or site, including relevant tabs, in-app search and details. \
+                Read-only lookup. Find the target within the named app or site using relevant tabs, in-app search and details. Check related views yourself even if the first view is incomplete. \
                 No edits, business submissions, downloads, commands or credentials. Stop at sign-in or an unexpected site.
                 """
         case "observe":

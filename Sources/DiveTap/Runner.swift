@@ -167,13 +167,12 @@ struct Runner {
             ticket.focusOutcome = "skipped"
             try? ledger.save(ticket)
         }
-        return output(
-            ticket, "unconfirmed", start: start,
-            extra: [
-                "code": code,
-                "next":
-                    "Inspect Skydive. Use divetap_result with this id to check again. Do not repeat the action.",
-            ])
+        let terminal = ["native_unsuccessful", "native_stopped", "store_changed"].contains(code)
+        let next =
+            terminal
+            ? "Stop polling. Inspect the original task and its effects. Do not repeat the action."
+            : "Check this receipt once with divetap_result. If unchanged, stop polling. Do not repeat the action."
+        return output(ticket, "unconfirmed", start: start, extra: ["code": code, "next": next])
     }
 
     private func collect(_ original: Ticket, wait: Int, start: Double) -> Object {
@@ -208,7 +207,11 @@ struct Runner {
                             ticket.firstIncomplete = now()
                             try ledger.save(ticket)
                         }
-                        if let since = ticket.firstIncomplete, now() - since >= 1 {
+                        // Give a late title time to settle inside the requested
+                        // wait. Nonblocking callers retain their original grace.
+                        if let since = ticket.firstIncomplete, now() - since >= 1,
+                            now() - since >= 5 || clockNow() >= deadline
+                        {
                             return uncertain(ticket, code: "missing_or_invalid_title", start: start)
                         }
                     case "cancelled", "canceled", "aborted", "failed", "error":
@@ -225,7 +228,8 @@ struct Runner {
             return output(
                 ticket, "pending", start: start,
                 extra: [
-                    "next": "Call divetap_result with this id. The Mac may still be active. Do not resubmit."
+                    "next":
+                        "Call divetap_result with this id and omit wait_seconds. The Mac may still be active. Do not resubmit."
                 ])
         } catch {
             return uncertain(ticket, code: (error as? Problem)?.code ?? "receipt_error", start: start)

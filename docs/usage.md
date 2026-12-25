@@ -170,7 +170,8 @@ A zero-second wait returns after dispatch and an initial lookup. If the request 
 - `mode` defaults to `observe`, which asks Skydive to look only. Use `inspect` for read-only navigation or `act` for authorized changes. These are instructions, not OS-level restrictions.
 - `fields` accepts 1–8 unique keys. Use 1–24 ASCII letters, digits or underscores per key and start with a letter. Omit it for a short text answer.
 - `check_app` and `check_text` go together in `act` mode. The expected label can use up to 256 UTF-16 units.
-- `wait_seconds` is an integer from 0 to 45. Default reply waits are 40 seconds for inspection, 25 for other runs, 10 for an MCP result and 0 for a CLI result. UI preparation takes additional time.
+- Omit `wait_seconds` for ordinary work. Runs and MCP receipt checks wait up to 40 seconds and return early on completion. Explicit waits of 0 to 45 seconds are honored. CLI receipt checks default to 0. UI preparation takes additional time.
+- `sent: false` means this attempt created no new task to poll. If a previous attempt has an uncertain outcome, keep its original receipt.
 - Choose a fresh, hard-to-guess `key` for each intentional step. Use up to 80 ASCII letters, digits, underscores, hyphens or dots. A leading dot is invalid. Within 24 hours the same key and input return the prior ticket. Different input with the same key is rejected. Both key and ID recovery require the original thread or fallback scope. A key already reserved outside that scope returns `key_unavailable` without sending a task. Resume the original thread to check an interrupted step. Do not change its key to retry.
 - Without a key, identical inputs reuse the previous ticket for 90 seconds in that same Codex thread, fallback connection or CLI scope (thread, session or parent process). Use an explicit key for recovery after a restart. Use a fresh key for an intentional new observation after the screen changes.
 - A wait never restarts the task. Cancellation stops the bridge’s wait. To stop desktop activity, use Skydive’s Stop control or press Esc twice within a second.
@@ -184,7 +185,7 @@ A zero-second wait returns after dispatch and an initial lookup. If the request 
 | `verified` | The named local check passed. The live lab additionally checks one specific click and the exact code. |
 | `unverified` | The reply arrived but independent proof failed or was too late. Inspect the target. |
 | `needs_input` / `blocked` | Review the question or reason. Resolve it before requesting any further action. |
-| `unconfirmed` | No reliable answer. Check the same ticket again and inspect Skydive. Do not automatically repeat the step. |
+| `unconfirmed` | No reliable answer. Follow `next`. Stop polling when the task has failed or the store has changed. Never resubmit to recover an answer. |
 | `error` | Check the error code and setup. A receipt lookup error gives no assurance about an earlier action. |
 | `simulated` | Local fixture only. It proves no desktop outcome. |
 

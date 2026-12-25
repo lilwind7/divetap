@@ -32,10 +32,13 @@ Set `focus_app` when the bundle ID of the running app is known. The starting win
 
 Use exact `browser_url`, `browser_title` or the latest same-thread `browser_from` only when the user or operation requires a particular tab. Keep those constraints for actions. For a strict navigation, stop on arrival. Use a trusted `browser_destination_origin` before the click or a returned `browser_candidate` with an independently trusted `browser_confirm_origin` after it. Never copy session links or trust the landing page alone.
 
-If an optional title probe failed with `sent: false` and the goal is a general read-only lookup, go directly to one `inspect` request. Do not try more title variants. Never drop a required tab, account, site or permission restriction. Ask only if the actual business target or authorization is unclear.
+For read-only research, include the actual question in the first request. Let Skydive handle related lists, filters, detail tabs and pagination. If a page is not initially visible, let it find the view within scope. Preserve unsaved work. Never turn an observation-only request into an interaction.
+
+If an optional title probe failed with `sent: false` and read-only navigation is authorized, go directly to one `inspect` request. Do not try more title variants. Never drop a required tab, account, site or permission restriction. Ask only if the actual business target or authorization is unclear.
 
 ## Finish the original request
 
-- On `pending`, wait with `divetap_result` and the same ID. Poll for progress for up to two minutes. Do not narrate routine polls. On `unconfirmed`, check the original receipt once more. Never repeat an uncertain action. Stopping a wait does not stop Skydive.
-- After reconnect, recover the original receipt by ID or key in the same thread within 24 hours. Never transfer receipts between threads. If MCP is unavailable before any submission, use `~/.local/bin/divetap run --json` on stdin. CLI and MCP receipt scopes differ.
+- Omit `wait_seconds` on both calls for normal work. Results return as soon as available. On `pending`, wait with `divetap_result` and the same ID for up to two minutes. Do not narrate routine polls. On `sent: false`, skip polling for this attempt.
+- On `unconfirmed`, follow the server's recovery guidance. Stop on a terminal failure. For a delayed record, recheck once and stop if unchanged. Never repeat an uncertain action. Stopping a wait does not stop Skydive.
+- After reconnect, recover the original receipt by ID or key in the same thread within 24 hours. Never transfer receipts between threads. If MCP is unavailable or a cached tool list lacks `inspect`, use `~/.local/bin/divetap run --json` on stdin only for a fresh goal before submission. CLI and MCP receipt scopes differ. Finish a CLI request with `~/.local/bin/divetap result ID --wait 40`.
 - On `missing_context`, resolve references in this chat. On `needs_input` or `blocked`, report useful partial findings and resolve only the missing detail. `reported` is a claim. Check that it answers the question. Unknown values alone do not complete a lookup. `verified` covers only the named local label. Check consequential effects independently before continuing.
